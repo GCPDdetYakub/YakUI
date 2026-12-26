@@ -4,14 +4,13 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using YakUI.App.Services;
-using YakUI.App.ViewModels;
-using YakUI.App.Views;
 
 namespace YakUI.App;
 
 public sealed class App : Application
 {
     private AppHost? _host;
+    private MainWindowController? _controller;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -20,35 +19,23 @@ public sealed class App : Application
         // В тестах (Avalonia.Headless) окно создаётся тестом с фейковыми сервисами.
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            _host = AppHost.Create(new AvaloniaUiDispatcher());
-            var window = new MainWindow { DataContext = _host.Get<MainWindowViewModel>() };
-            desktop.MainWindow = window;
-            desktop.Exit += (_, _) => _host.Dispose();
-            window.Activated += (_, _) => _host.OnWindowActivated(); // FR-55a
-
-            // FR-89e: перед закрытием вернуть hosts из копии сеанса (один запрос UAC), затем закрыть окно.
-            var hostsChecked = false;
-            window.Closing += async (_, e) =>
+            desktop.Exit += (_, _) =>
             {
-                if (hostsChecked)
-                    return;
-                e.Cancel = true;
-                hostsChecked = true;
-                try
-                {
-                    await _host.Get<HostsViewModel>().OnClosingAsync();
-                }
-                finally
-                {
-                    window.Close();
-                }
+                Program.Instance?.StopActivation(); // повторный запуск во время выхода — ждёт, а не «показывает» закрытое окно
+                _host?.Dispose();
             };
 
             // NFR-05a: повторный запуск просит показать уже открытое окно.
             if (Program.Instance is { } instance)
-                instance.ActivationRequested += () => Dispatcher.UIThread.Post(() => BringToFront(window));
+                instance.ActivationRequested += () => Dispatcher.UIThread.Post(() =>
+                {
+                    if (_controller?.Window is { } w)
+                        BringToFront(w);
+                });
 
-            _host.Start();
+            _host = AppHost.Create(new AvaloniaUiDispatcher());
+            _controller = new MainWindowController(_host, w => desktop.MainWindow = w);
+            _controller.Open();
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -33,19 +33,26 @@ public static class BuiltInInstaller
 {
     private const string TempPrefix = ".yakui-tmp-";
 
-    public static BuiltInResult Install(string yakFile, string profileDirectory, ExtractLimits? limits = null, string? expectedName = null, string? expectedVersion = null)
+    public static BuiltInResult Install(string yakFile, string profileDirectory, ExtractLimits? limits = null, string? expectedName = null, string? expectedVersion = null) =>
+        InstallPrepared(temp => Extract(yakFile, temp, limits ?? new ExtractLimits()), profileDirectory, expectedName, expectedVersion);
+
+    /// <summary>
+    /// Та же раскладка, что у <see cref="Install"/>, но содержимое папки версии (с <c>manifest.yml</c>) готовит
+    /// <paramref name="fill"/> во временной папке рядом с профилем (FR-101b: пакет из архива без yak).
+    /// </summary>
+    public static BuiltInResult InstallPrepared(Action<string> fill, string profileDirectory, string? expectedName = null, string? expectedVersion = null)
     {
-        limits ??= new ExtractLimits();
         Directory.CreateDirectory(profileDirectory);
         CleanupLeftovers(profileDirectory);
         var temp = Path.Combine(profileDirectory, TempPrefix + Guid.NewGuid().ToString("N"));
         string? versionDir = null;   // целевая папка версии
         string? backup = null;       // куда отодвинута прежняя папка той же версии
+        string? backupFrom = null;   // откуда она отодвинута
         var movedNew = false;        // новая папка уже на месте
         string? createdPackageDir = null;
         try
         {
-            Extract(yakFile, temp, limits);
+            fill(temp);
 
             var manifestPath = Path.Combine(temp, "manifest.yml");
             if (!File.Exists(manifestPath))
@@ -60,6 +67,9 @@ public static class BuiltInInstaller
             if (!IsSafeSegment(name) || !IsSafeSegment(version))
                 throw new InstallFailedException(L.T("BuiltInInstaller.52", $"Недопустимое имя или версия в manifest.yml: «{name}» «{version}»."));
 
+            // FR-50: папка и manifest.txt — как у yak («0.4» → «0.4.0»), иначе Rhino не загружает пакет.
+            var written = version;
+            version = Versioning.PackageVersion.Normalize(version);
             var packageDir = Path.Combine(profileDirectory, name);
             versionDir = Path.Combine(packageDir, version);
             if (!Directory.Exists(packageDir))
@@ -68,14 +78,17 @@ public static class BuiltInInstaller
                 createdPackageDir = packageDir;
             }
 
-            var replaced = Directory.Exists(versionDir);
+            // Прежняя папка той же версии — и с ненормализованным именем («0.4» от YakUI до 0.4.19).
+            var previous = Directory.Exists(versionDir) ? versionDir : Path.Combine(packageDir, written);
+            var replaced = Directory.Exists(previous);
             if (replaced)
             {
                 backup = Path.Combine(profileDirectory, TempPrefix + "old-" + Guid.NewGuid().ToString("N"));
-                Directory.Move(versionDir, backup);
+                DirectoryMove.Run(previous, backup);
+                backupFrom = previous;
             }
 
-            Directory.Move(temp, versionDir);
+            DirectoryMove.Run(temp, versionDir);
             movedNew = true;
 
             var manifestTxt = Path.Combine(packageDir, "manifest.txt");
@@ -103,8 +116,8 @@ public static class BuiltInInstaller
             DeleteQuietly(temp);
             if (movedNew && versionDir is not null)
                 DeleteQuietly(versionDir);
-            if (backup is not null && versionDir is not null && Directory.Exists(backup) && !Directory.Exists(versionDir))
-                Directory.Move(backup, versionDir);
+            if (backup is not null && backupFrom is not null && Directory.Exists(backup) && !Directory.Exists(backupFrom))
+                Directory.Move(backup, backupFrom);
             if (createdPackageDir is not null && Directory.Exists(createdPackageDir) && !Directory.EnumerateFileSystemEntries(createdPackageDir).Any())
                 Directory.Delete(createdPackageDir);
         }

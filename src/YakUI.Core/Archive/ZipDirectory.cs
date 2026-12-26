@@ -98,9 +98,12 @@ public sealed class ZipDirectory
     }
 
     /// <summary>Распакованное содержимое записи. Записи больше лимита не читаются.</summary>
-    public async Task<byte[]> ReadEntryAsync(ZipEntryInfo entry, CancellationToken ct = default)
+    public Task<byte[]> ReadEntryAsync(ZipEntryInfo entry, CancellationToken ct = default) => ReadEntryAsync(entry, _limits.MaxEntryReadSize, ct);
+
+    /// <summary>То же со своим лимитом (сборки плагина, FR-32a).</summary>
+    public async Task<byte[]> ReadEntryAsync(ZipEntryInfo entry, long maxSize, CancellationToken ct = default)
     {
-        if (entry.UncompressedSize > _limits.MaxEntryReadSize || entry.CompressedSize > _limits.MaxEntryReadSize)
+        if (entry.UncompressedSize > maxSize || entry.CompressedSize > maxSize)
             throw new InvalidDataException(L.T("ZipDirectory.24", $"Запись {entry.Name} слишком большая ({entry.UncompressedSize} байт)."));
 
         var local = await _source.ReadAsync(entry.LocalHeaderOffset, 30, ct).ConfigureAwait(false);
@@ -125,7 +128,7 @@ public sealed class ZipDirectory
                 while ((read = await deflate.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
                 {
                     output.Write(buffer, 0, read);
-                    if (output.Length > _limits.MaxEntryReadSize)
+                    if (output.Length > maxSize)
                         throw new InvalidDataException(L.T("ZipDirectory.22", $"Запись {entry.Name} при распаковке превышает лимит."));
                 }
 

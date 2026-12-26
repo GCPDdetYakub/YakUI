@@ -65,9 +65,9 @@ public sealed class AvaloniaHostsDialogs : IHostsDialogs
         };
         cancel.Click += (_, _) => dialog.Close();
 
-        dialog.Content = new StackPanel
+        YakDialog.Decorate(dialog, Strings.Hosts_ChooseTitle, new StackPanel
         {
-            Margin = new Thickness(20),
+            Margin = new Thickness(24, 20, 24, 20),
             Spacing = 12,
             Children =
             {
@@ -76,9 +76,9 @@ public sealed class AvaloniaHostsDialogs : IHostsDialogs
                 browse,
                 arguments,
                 remember,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, ok } },
             },
-        };
+        });
 
         await dialog.ShowDialog(owner);
         return result;

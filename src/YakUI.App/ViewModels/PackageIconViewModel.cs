@@ -19,7 +19,7 @@ public interface IIconProvider
     /// <summary>Иконка установленного пакета (FR-34: локальный манифест → каталог → заглушка).</summary>
     PackageIconViewModel ForInstalled(InstalledIconRequest request);
 
-    /// <summary>Фоновая загрузка иконок всех пакетов снимка (FR-34b: «остальные в фоне»).</summary>
+    /// <summary>Устарело: иконки грузятся только для видимых плиток (FR-110a); метод ничего не делает.</summary>
     void PrefetchAll(CatalogSnapshot snapshot);
 }
 
@@ -143,28 +143,25 @@ public sealed class IconProvider : IIconProvider
     {
         var request = IconRequests.For(package);
         var key = package.Name + "\n" + (request?.Version ?? "");
-        return _models.GetOrAdd(key, _ =>
-        {
-            var model = new PackageIconViewModel(package.Name, request, m => Load(m, visible: true));
-            if (request is not null && _loader.TryGetCached(request) is { } cached)
-                Apply(model, cached);
-            return model;
-        });
+        // Ленивая загрузка (FR-34b, FR-110a): кэш читается и картинка декодируется только при первой отрисовке
+        // иконки — то есть только для видимых плиток и строк.
+        return _models.GetOrAdd(key, _ => new PackageIconViewModel(package.Name, request, m => Load(m, visible: true)));
     }
 
     public void PrefetchAll(CatalogSnapshot snapshot)
     {
-        foreach (var p in snapshot.Packages)
-        {
-            if (IconRequests.For(p) is { } r && _loader.TryGetCached(r) is null)
-                _ = _loader.Request(r, visible: false);
-        }
+        // Иконки невидимых пакетов не загружаются (FR-110a): только по первой отрисовке, см. For.
     }
 
     private void Load(PackageIconViewModel model, bool visible)
     {
         if (model.Request is not { } request || model.HasImage)
             return;
+        if (_loader.TryGetCached(request) is { } cached)
+        {
+            _ = Task.Run(() => Apply(model, cached));
+            return;
+        }
 
         _ = _loader.Request(request, visible).ContinueWith(t =>
         {

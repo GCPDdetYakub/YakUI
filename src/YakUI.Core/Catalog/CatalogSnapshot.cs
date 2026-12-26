@@ -79,6 +79,15 @@ public sealed class CatalogPackage
 
     public bool HasVersionData => Versions.Count > 0;
 
+    /// <summary>
+    /// Версии не удалось загрузить в последнем обходе (таймаут, ошибка сервера, неверный ответ): «не удалось уточнить»
+    /// вместо «уточняется»; перепроверяется при следующем обновлении каталога. null — нет ошибки.
+    /// </summary>
+    public string? FailReason { get; init; }
+
+    /// <summary>Совместимость ещё уточняется (идёт загрузка): pending без ошибки.</summary>
+    public bool IsRefining => IsPending && FailReason is null;
+
     public bool IsMacOnly { get; }
 
     /// <summary>Слова имени (FR-25: совпадения в имени выше).</summary>
@@ -108,5 +117,6 @@ public sealed class CatalogSnapshot
 
     public DateTimeOffset? IndexFetchedAt { get; }
 
-    public int PendingCount => Packages.Count(p => p.IsPending);
+    /// <summary>Уточняется (без «не удалось уточнить» — те считаются завершёнными).</summary>
+    public int PendingCount => Packages.Count(p => p.IsRefining);
 }

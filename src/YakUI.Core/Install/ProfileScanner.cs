@@ -1,4 +1,6 @@
+using YakUI.Core.Archive;
 using YakUI.Core.Cli;
+using YakUI.Core.Logging;
 using YakUI.Core.Platform;
 using YakUI.Core.Versioning;
 
@@ -12,6 +14,12 @@ public sealed record ProfilePackage(
     IReadOnlyList<string> VersionDirectories,
     bool ManifestTxtMissing)
 {
+    /// <summary>
+    /// 0.4.18: имя из <c>manifest.yml</c> активной версии — его показывает <c>yak list</c>; может отличаться от имени папки
+    /// (папка «WiresRenderer 1.4.5», в списке — «WiresRenderer»). null — манифеста нет.
+    /// </summary>
+    public string? YakName { get; init; }
+
     /// <summary>Папки версий, кроме активной (FR-55: показывать отдельно).</summary>
     public IEnumerable<string> InactiveVersions =>
         VersionDirectories.Where(v => !string.Equals(v, ActiveVersion, StringComparison.OrdinalIgnoreCase));
@@ -19,13 +27,22 @@ public sealed record ProfilePackage(
 
 /// <summary>
 /// Сканирование профиля пакетов (FR-55, часть этапа 1 — только чтение).
-/// Активная версия — из <c>manifest.txt</c>; если его нет и папка версии одна, она считается активной.
+/// Активная версия (FR-50): строка <c>manifest.txt</c> с обрезкой пробелов — имя папки версии без учёта регистра. Файла нет,
+/// он не читается или такой папки нет: папка версии одна — она; несколько — новейшая по номеру и предупреждение в лог.
 /// </summary>
 public sealed class ProfileScanner
 {
     private readonly IFileSystem _fs;
+    private readonly IAppLog? _log;
 
-    public ProfileScanner(IFileSystem fs) => _fs = fs;
+    /// <summary>О каждом пакете предупреждаем один раз за сеанс (сканирование идёт при каждом обновлении списка).</summary>
+    private readonly HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
+
+    public ProfileScanner(IFileSystem fs, IAppLog? log = null)
+    {
+        _fs = fs;
+        _log = log;
+    }
 
     public IReadOnlyList<ProfilePackage> Scan(string profileDirectory)
     {
@@ -47,17 +64,59 @@ public sealed class ProfileScanner
 
             var manifest = Path.Combine(packageDir, "manifest.txt");
             var hasManifest = _fs.FileExists(manifest);
-            var active = hasManifest ? YakOutputParser.ParseManifestTxt(_fs.ReadAllText(manifest)) : null;
-            if (!hasManifest && versions.Count == 1)
-                active = versions[0];
+            string? written = null;
+            if (hasManifest)
+            {
+                try
+                {
+                    written = YakOutputParser.ParseManifestTxt(_fs.ReadAllText(manifest));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    _log?.Warning($"{manifest}: не читается ({e.Message}).");
+                }
+            }
 
             if (versions.Count == 0 && !hasManifest)
                 continue; // не пакет
 
-            result.Add(new ProfilePackage(Path.GetFileName(packageDir), packageDir, active, versions, !hasManifest));
+            // Имя папки — как на диске (регистр из manifest.txt не важен).
+            var active = written is null ? null : versions.FirstOrDefault(v => string.Equals(v, written, StringComparison.OrdinalIgnoreCase));
+            if (active is null && versions.Count == 1)
+                active = versions[0];
+            else if (active is null && versions.Count > 1)
+            {
+                active = versions[0]; // новейшая по номеру (список уже отсортирован)
+                bool first;
+                lock (_warned)
+                    first = _warned.Add(packageDir + "|" + written);
+                if (first)
+                    _log?.Warning($"{Path.GetFileName(packageDir)}: активная версия не определена по manifest.txt ({written ?? "нет файла"}) — взята новейшая {active} из {versions.Count}.");
+            }
+            else if (active is null)
+            {
+                active = written; // папок версий нет — только запись в manifest.txt (пакет повреждён)
+            }
+
+            result.Add(new ProfilePackage(Path.GetFileName(packageDir), packageDir, active, versions, !hasManifest)
+            {
+                YakName = active is null ? null : YakName(Path.Combine(packageDir, active, "manifest.yml")),
+            });
         }
 
         return result.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private string? YakName(string manifestYml)
+    {
+        try
+        {
+            return _fs.FileExists(manifestYml) ? YakManifest.Parse(_fs.ReadAllText(manifestYml).TrimStart('\uFEFF')).Name : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
     }
 
     private static int CompareNullable(PackageVersion? a, PackageVersion? b) =>

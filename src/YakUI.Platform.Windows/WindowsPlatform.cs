@@ -5,11 +5,12 @@ namespace YakUI.Platform.Windows;
 /// <summary>Набор Windows-реализаций платформенных интерфейсов YakUI.Core (AD-08).</summary>
 public sealed class WindowsPlatform
 {
-    public WindowsPlatform(string? appDirectory = null)
+    /// <param name="registry">Реестр; null — настоящий (в тестах — пустой, чтобы не находить Rhino этого компьютера).</param>
+    public WindowsPlatform(string? appDirectory = null, IRegistryReader? registry = null, IPlatformPaths? paths = null)
     {
-        Registry = new WindowsRegistryReader();
+        Registry = registry ?? new WindowsRegistryReader();
         FileSystem = new WindowsFileSystem();
-        Paths = new WindowsPlatformPaths(appDirectory);
+        Paths = paths ?? new WindowsPlatformPaths(appDirectory);
         Processes = new WindowsProcessRunner();
         Signatures = new WindowsSignatureVerifier();
         DotNet = new WindowsDotNetRuntimeProbe(Registry, FileSystem, Paths);
@@ -21,7 +22,10 @@ public sealed class WindowsPlatform
         MarkOfTheWeb = new WindowsMarkOfTheWeb();
         RhinoInstaller = new WindowsRhinoInstallerEngine();
         Hosts = new WindowsHostsPlatform(Registry);
+        RecycleBin = new WindowsRecycleBin();
     }
+
+    public IRecycleBin RecycleBin { get; }
 
     public IHostsPlatform Hosts { get; }
 

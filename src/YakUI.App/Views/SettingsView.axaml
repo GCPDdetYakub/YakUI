@@ -7,8 +7,10 @@
 
   <UserControl.Styles>
     <Style Selector="TextBlock.section">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="LetterSpacing" Value="1.1" />
+      <Setter Property="Foreground" Value="{DynamicResource Text2}" />
       <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
     <Style Selector="Border.card">
@@ -30,37 +32,12 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
 
-      <!-- Тема оформления (FR-83). -->
-      <Border Classes="card">
-        <StackPanel>
-          <TextBlock Classes="section" Text="{x:Static r:Strings.Set_Theme}" />
-          <ComboBox x:Name="ThemeCombo" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" MinWidth="260">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:ThemeOption">
-                <TextBlock Text="{Binding Title}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Set_ThemeHint}" Margin="0,6,0,0" TextWrapping="Wrap" />
-
-          <!-- Язык интерфейса (FR-82): RU / EN, применяется после перезапуска. -->
-          <TextBlock Classes="section" Text="{x:Static r:Strings.Set_Language}" Margin="0,16,0,0" />
-          <ComboBox x:Name="LanguageCombo" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" MinWidth="260">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:LanguageOption">
-                <TextBlock Text="{Binding Title}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Set_LanguageHint}" Margin="0,6,0,0" TextWrapping="Wrap" />
-          <TextBlock Classes="update" FontSize="12" Text="{x:Static r:Strings.Set_LanguageRestart}" IsVisible="{Binding LanguageNeedsRestart}" Margin="0,4,0,0" TextWrapping="Wrap" />
-        </StackPanel>
-      </Border>
+      <!-- Тема и язык (FR-82, FR-83) — переключатели в шапке, как в RIR. -->
 
       <!-- Файл hosts (14.2): редактор (FR-89) и контрольные строки (FR-89h). -->
       <Border Classes="card" IsVisible="{Binding Hosts, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="6">
-          <TextBlock Classes="section" Text="{x:Static r:Strings.Hosts_EditorSection}" />
+          <TextBlock Classes="section" Text="{Binding Source={x:Static r:Strings.Hosts_EditorSection}, Converter={StaticResource Upper}}" />
           <SelectableTextBlock Text="{Binding Hosts.EditorText, FallbackValue=''}" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="{x:Static r:Strings.Hosts_EditorChange}" Command="{Binding Hosts.ChangeEditorCommand, FallbackValue={x:Null}}" />
@@ -68,7 +45,7 @@
           </StackPanel>
           <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Hosts_EditorHint}" TextWrapping="Wrap" />
 
-          <TextBlock Classes="section" Text="{x:Static r:Strings.Hosts_ListSection}" Margin="0,12,0,0" />
+          <TextBlock Classes="section" Text="{Binding Source={x:Static r:Strings.Hosts_ListSection}, Converter={StaticResource Upper}}" Margin="0,12,0,0" />
           <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Hosts_ListHint}" TextWrapping="Wrap" />
           <ListBox x:Name="HostsWatchList" ItemsSource="{Binding Hosts.WatchList, FallbackValue={x:Null}}" SelectedItem="{Binding Hosts.SelectedLine, FallbackValue={x:Null}}"
                    MinHeight="60" MaxHeight="180" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" />
@@ -88,9 +65,9 @@
       <!-- Папка загрузок (FR-35). -->
       <Border Classes="card">
         <StackPanel Spacing="8">
-          <TextBlock Classes="section" Text="{x:Static r:Strings.Set_Downloads}" />
+          <TextBlock Classes="section" Text="{Binding Source={x:Static r:Strings.Set_Downloads}, Converter={StaticResource Upper}}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock x:Name="DownloadsPath" Text="{Binding DownloadsDirectory}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="600" />
+            <TextBlock x:Name="DownloadsPath" Text="{Binding DownloadsDirectory}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DownloadsDirectory}" MaxWidth="600" />
             <TextBlock Classes="muted" Text="{x:Static r:Strings.Set_DownloadsDefault}" VerticalAlignment="Center" IsVisible="{Binding IsDefaultDownloads}" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -98,7 +75,20 @@
             <Button Content="{x:Static r:Strings.Set_Reset}" Command="{Binding ResetDownloadsCommand}" IsEnabled="{Binding !IsDefaultDownloads}" />
             <Button Content="{x:Static r:Strings.Dl_OpenFolder}" Command="{Binding OpenDownloadsCommand}" />
           </StackPanel>
+          <!-- FR-41a: путь вручную — относительный от папки YakUI.exe или с переменными окружения. -->
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox x:Name="DownloadsInput" Classes="mono" Text="{Binding DownloadsInput}" Watermark="{x:Static r:Strings.Set_PathWatermark}" />
+            <Button Grid.Column="1" x:Name="ApplyDownloadsInput" Content="{x:Static r:Strings.Set_PathApply}" Command="{Binding ApplyDownloadsInputCommand}" />
+          </Grid>
+          <TextBlock Classes="muted mono" FontSize="11" Text="{Binding DownloadsInputHint}" IsVisible="{Binding DownloadsInputHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Set_DownloadsHint}" TextWrapping="Wrap" />
+          <!-- FR-36c: по умолчанию содержимое архива в карточке — только по кнопке. -->
+          <CheckBox x:Name="AutoInspectArchive" Content="{x:Static r:Strings.Set_AutoInspectArchive}" IsChecked="{Binding AutoInspectArchive}" Margin="0,8,0,0" />
+          <!-- FR-37c, FR-49: размер папки загрузок и очистка (установленная и предыдущая версии остаются). -->
+          <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,6,0,0">
+            <TextBlock x:Name="DownloadsSize" Text="{Binding DownloadsSizeText}" VerticalAlignment="Center" />
+            <Button x:Name="CleanDownloadsButton" Content="{x:Static r:Strings.Set_CleanDownloads}" Command="{Binding CleanDownloadsCommand}" />
+          </StackPanel>
           <TextBlock Text="{Binding DownloadsMessage}" FontSize="12" TextWrapping="Wrap"
                      IsVisible="{Binding DownloadsMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
@@ -107,7 +97,7 @@
       <!-- Пользовательские папки (FR-41). -->
       <Border Classes="card">
         <StackPanel Spacing="8">
-          <TextBlock Classes="section" Text="{x:Static r:Strings.Set_Roots}" />
+          <TextBlock Classes="section" Text="{Binding Source={x:Static r:Strings.Set_Roots}, Converter={StaticResource Upper}}" />
           <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Set_RootsHint}" TextWrapping="Wrap" />
           <ListBox x:Name="RootsList" ItemsSource="{Binding Roots}" SelectedItem="{Binding SelectedRootRow}"
                    BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6" MinHeight="40">
@@ -115,7 +105,10 @@
               <DataTemplate x:DataType="vm:CustomRootRowViewModel">
                 <Grid ColumnDefinitions="200,*">
                   <TextBox Grid.Column="0" Text="{Binding Name}" Margin="0,0,12,0" />
-                  <TextBlock Grid.Column="1" Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                    <TextBlock Classes="muted mono" FontSize="11" Text="{Binding PathHint}" IsVisible="{Binding PathHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </StackPanel>
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -124,56 +117,27 @@
             <Button x:Name="AddRootButton" Content="{x:Static r:Strings.Set_RootAdd}" Command="{Binding AddRootCommand}" />
             <Button Content="{x:Static r:Strings.Set_RootRemove}" Command="{Binding RemoveRootCommand}" />
           </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox x:Name="RootInput" Classes="mono" Text="{Binding RootInput}" Watermark="{x:Static r:Strings.Set_PathWatermark}" />
+            <Button Grid.Column="1" x:Name="AddRootPath" Content="{x:Static r:Strings.Set_PathAdd}" Command="{Binding AddRootPathCommand}" />
+          </Grid>
+          <TextBlock Classes="muted mono" FontSize="11" Text="{Binding RootInputHint}" IsVisible="{Binding RootInputHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Text="{Binding RootsMessage}" FontSize="12" TextWrapping="Wrap"
                      IsVisible="{Binding RootsMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </StackPanel>
-      </Border>
-
-      <!-- Сеть: прокси (FR-95…FR-95b). -->
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="section" Text="{x:Static r:Strings.Net_Title}" />
-          <ComboBox x:Name="ProxyModeCombo" ItemsSource="{Binding ProxyModes}" SelectedItem="{Binding SelectedProxyMode}" MinWidth="260">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:ProxyModeOption">
-                <TextBlock Text="{Binding Title}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsManualProxy}">
-            <ComboBox x:Name="ProxyKindCombo" ItemsSource="{Binding ProxyKinds}" SelectedItem="{Binding SelectedProxyKind}" MinWidth="110">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:ProxyKindOption">
-                  <TextBlock Text="{Binding Title}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBox x:Name="ProxyAddressBox" Text="{Binding ProxyAddress}" Watermark="127.0.0.1:2080" MinWidth="260" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Name="ApplyProxyButton" Content="{x:Static r:Strings.Net_Apply}" Command="{Binding ApplyProxyCommand}" />
-            <Button x:Name="CheckConnectionButton" Content="{x:Static r:Strings.Net_Check}" Command="{Binding CheckConnectionCommand}" />
-            <ProgressBar IsIndeterminate="True" Width="60" MinWidth="60" IsVisible="{Binding IsCheckingConnection}" VerticalAlignment="Center" />
-          </StackPanel>
-          <TextBlock Text="{Binding ProxyMessage}" FontSize="12" TextWrapping="Wrap"
-                     IsVisible="{Binding ProxyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock x:Name="ConnectionResult" Text="{Binding ConnectionText}" FontSize="12" TextWrapping="Wrap"
-                     Classes.chosen="{Binding ConnectionOk}" Classes.problem="{Binding !ConnectionOk}"
-                     IsVisible="{Binding ConnectionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Net_Hint}" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
 
       <!-- yak-инструменты по версиям Rhino (FR-13, FR-17). -->
       <Border Classes="card">
         <StackPanel Spacing="8">
-          <TextBlock Classes="section" Text="{x:Static r:Strings.Set_Yak}" />
+          <TextBlock Classes="section" Text="{Binding Source={x:Static r:Strings.Set_Yak}, Converter={StaticResource Upper}}" />
           <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Set_YakHint}" TextWrapping="Wrap" />
           <WrapPanel>
             <Button x:Name="PinButton" Content="{x:Static r:Strings.Set_YakPin}" Command="{Binding PinCommand}" Margin="0,0,8,6" />
             <Button Content="{x:Static r:Strings.Set_YakUnpin}" Command="{Binding UnpinCommand}" Margin="0,0,8,6" />
             <Button x:Name="AddYakButton" Content="{x:Static r:Strings.Set_YakAdd}" Command="{Binding AddManualCommand}" Margin="0,0,8,6" />
             <Button Content="{x:Static r:Strings.Set_YakRemove}" Command="{Binding RemoveManualCommand}" Margin="0,0,8,6" />
+            <Button x:Name="DeleteDownloadedYakButton" Content="{x:Static r:Strings.Set_YakDelete}" Command="{Binding DeleteDownloadedCommand}" Margin="0,0,8,6" />
             <Button Content="{x:Static r:Strings.Set_YakConfirm}" Command="{Binding ConfirmUnsignedCommand}" Margin="0,0,8,6" />
             <Button Content="{x:Static r:Strings.Set_YakOpenFolder}" Command="{Binding OpenToolFolderCommand}" Margin="0,0,8,6" />
             <Button x:Name="RefreshYakButton" Content="{x:Static r:Strings.Set_YakRefresh}" Command="{Binding RefreshYakCommand}" Margin="0,0,8,6" />
@@ -181,10 +145,21 @@
             <Button Content="{x:Static r:Strings.Set_OpenWizard}" Command="{Binding OpenWizardCommand}" Margin="0,0,8,6" />
             <ProgressBar IsIndeterminate="True" Width="60" MinWidth="60" IsVisible="{Binding IsRefreshingYak}" VerticalAlignment="Center" />
           </WrapPanel>
+          <!-- FR-41a: свой yak.exe по пути — относительный или с переменными окружения. -->
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox x:Name="YakInput" Classes="mono" Text="{Binding YakInput}" Watermark="{x:Static r:Strings.Set_YakPathWatermark}" />
+            <Button Grid.Column="1" x:Name="AddYakPath" Content="{x:Static r:Strings.Set_PathAdd}" Command="{Binding AddManualPathCommand}" />
+          </Grid>
+          <TextBlock Classes="muted mono" FontSize="11" Text="{Binding YakInputHint}" IsVisible="{Binding YakInputHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBox x:Name="YakVersionBox" Text="{Binding YakVersionToDownload}" Watermark="0.19.1" MinWidth="120" />
             <Button x:Name="DownloadYakButton" Content="{x:Static r:Strings.Set_YakDownloadVersion}" Command="{Binding DownloadYakManualCommand}" />
           </StackPanel>
+          <!-- FR-14b: DisableInternetAccess. -->
+          <Border x:Name="YakInternetProblem" Background="{DynamicResource StatusBackwardBg}" CornerRadius="8" Padding="12,8"
+                  IsVisible="{Binding YakInternetProblem, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding YakInternetProblem}" Foreground="{DynamicResource Rust}" TextWrapping="Wrap" />
+          </Border>
           <TextBlock Text="{Binding YakMessage}" FontSize="12" TextWrapping="Wrap"
                      IsVisible="{Binding YakMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock x:Name="YakCheckText" Text="{Binding YakCheckText}" FontSize="12" TextWrapping="Wrap"
@@ -227,6 +202,41 @@
         </StackPanel>
       </Border>
 
-    </StackPanel>
+    
+      <!-- «О программе» (FR-80b): версия, вариант, папки данных и логов, «Скопировать». -->
+      <Border Classes="card" x:Name="AboutBlock">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="{Binding Source={x:Static r:Strings.About_Title}, Converter={StaticResource Upper}}" />
+          <SelectableTextBlock x:Name="AboutVersion" Text="{Binding AboutVersion}" FontSize="18" FontWeight="Bold" />
+          <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,4,0,0">
+            <TextBlock Grid.Row="0" Classes="muted" Text="{x:Static r:Strings.About_Data}" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="mono" Text="{Binding AboutDataDirectory}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <Button Grid.Row="0" Grid.Column="2" Content="{x:Static r:Strings.About_OpenFolder}" Command="{Binding OpenDataFolderCommand}" Margin="12,0,0,6" />
+            <TextBlock Grid.Row="1" Classes="muted" Text="{x:Static r:Strings.About_Logs}" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="mono" Text="{Binding AboutLogsDirectory}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <Button Grid.Row="1" Grid.Column="2" Content="{x:Static r:Strings.About_OpenFolder}" Command="{Binding OpenLogsFolderCommand}" Margin="12,0,0,0" />
+          </Grid>
+          <SelectableTextBlock Classes="error" FontSize="12" Text="{Binding AboutRedirected}" TextWrapping="Wrap"
+                               IsVisible="{Binding AboutRedirected, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <!-- NFR-01a: проверка новой версии YakUI (GitHub Releases). -->
+          <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Button x:Name="CheckUpdatesButton" Content="{x:Static r:Strings.Upd_Check}" Command="{Binding Updates.CheckNowCommand, FallbackValue={x:Null}}" />
+            <Button x:Name="AboutUpdateLink" Classes="link" MinHeight="0" Command="{Binding Updates.OpenReleaseCommand, FallbackValue={x:Null}}"
+                    IsVisible="{Binding Updates.HasUpdate, FallbackValue=False}" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Updates.AboutText, FallbackValue=''}" TextDecorations="Underline" Foreground="{DynamicResource Accent}" />
+            </Button>
+            <TextBlock Classes="muted" FontSize="12" Text="{Binding Updates.AboutText, FallbackValue=''}" VerticalAlignment="Center"
+                       IsVisible="{Binding !Updates.HasUpdate, FallbackValue=False}" />
+          </StackPanel>
+          <CheckBox x:Name="CheckYakUiUpdates" Content="{x:Static r:Strings.Upd_CheckEnabled}" IsChecked="{Binding Updates.CheckEnabled, FallbackValue=False}"
+                    IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button x:Name="CopyReportButton" Content="{x:Static r:Strings.About_CopyReport}" Command="{Binding CopyReportCommand}" />
+            <Button x:Name="SaveReportButton" Content="{x:Static r:Strings.About_SaveReport}" Command="{Binding SaveReportCommand}" />
+            <TextBlock Classes="muted" FontSize="12" Text="{Binding AboutMessage}" VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+</StackPanel>
   </ScrollViewer>
 </UserControl>

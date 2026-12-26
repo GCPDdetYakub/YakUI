@@ -72,6 +72,7 @@ public sealed class StandardInstaller
 
     public async Task<InstallResult> InstallAsync(InstallRequest request, CancellationToken ct = default)
     {
+        using var rir = RirLock.Enter(); // FR-57b: изменения в packages — под мьютексом RIR
         var target = request.Target;
         var warnings = new List<string>();
 
@@ -107,7 +108,7 @@ public sealed class StandardInstaller
             var r = await _cli.InstallFileAsync(yak.Path, request.YakFile, ct).ConfigureAwait(false);
             if (r.TimedOut || r.ExitCode != 0)
             {
-                yakFailure = L.T("StandardInstaller.94", $"yak install: код {r.ExitCode}. {Short(r.StdErr.Length > 0 ? r.StdErr : r.StdOut)}");
+                yakFailure = L.T("StandardInstaller.94", $"yak install: код {r.ExitCode}. {Cli.YakOutput.FirstLine(r.StdErr.Length > 0 ? r.StdErr : r.StdOut)}");
             }
             else if (await VerifyWithYakAsync(yak, target, request.PackageName, request.Version, ct).ConfigureAwait(false) is { } dir)
             {
@@ -215,6 +216,7 @@ public sealed class StandardInstaller
             details: new { request.Target.InstallPath, dir, file = request.YakFile, tag = request.Tag.Original, yakFailure });
 
     public static string TargetKey(RhinoTarget target) => TargetChoice.Installed(target).Key;
+
 
     private static string Short(string s)
     {

@@ -66,6 +66,15 @@ public sealed class AppSettings
     /// <summary>Мастер первого запуска пройден или пропущен (FR-18).</summary>
     public bool FirstRunDone { get; set; }
 
+    /// <summary>«Проверять обновления YakUI» (NFR-01a); по умолчанию включено.</summary>
+    public bool CheckYakUiUpdates { get; set; } = true;
+
+    /// <summary>Время последней проверки новой версии YakUI (не чаще раза в сутки при запуске, NFR-01a).</summary>
+    public DateTimeOffset? LastYakUiCheck { get; set; }
+
+    /// <summary>Найденный при последней проверке выпуск новее установленного (показывается до следующей проверки).</summary>
+    public YakUI.Core.Tools.YakUiRelease? AvailableYakUi { get; set; }
+
     /// <summary>SHA-256 неподписанных yak.exe, явно подтверждённых пользователем (FR-17).</summary>
     public List<string>? ConfirmedUnsignedYakSha256 { get; set; }
 
@@ -93,14 +102,62 @@ public sealed class AppSettings
     /// <summary>Контрольные строки hosts «IP имя» (FR-89h); по умолчанию пусто.</summary>
     public List<string>? HostsWatchList { get; set; }
 
+    /// <summary>Избранные пакеты по имени, для всех версий Rhino (FR-22b); в настройках, а не в базе.</summary>
+    public List<string>? Favorites { get; set; }
+
+    /// <summary>Вид каталога и «Установленных» (FR-110a): «Tiles» (по умолчанию) или «List».</summary>
+    public string? CatalogView { get; set; }
+
+    public string? InstalledView { get; set; }
+
+    /// <summary>Доля ширины панели «Package Manager» в «Установленных» (FR-55b); по умолчанию 2 : 1.</summary>
+    public double? InstalledSplit { get; set; }
+
+    /// <summary>FR-110g: ширины столбцов таблиц по ключу таблицы (пиксели всех столбцов, кроме последнего).</summary>
+    public Dictionary<string, double[]>? ColumnWidths { get; set; }
+
+    /// <summary>FR-36c: читать содержимое архива в карточке сразу при выборе версии; по умолчанию — только по кнопке.</summary>
+    public bool AutoInspectArchive { get; set; }
+
+    /// <summary>Отмеченные галочки фильтров каталога (FR-22); null или пусто — фильтров нет, весь каталог.</summary>
+    public List<string>? CatalogFilters { get; set; }
+
+    /// <summary>
+    /// 0.4.16 (FR-57c): ручная привязка объектов — ключ группы (<c>UserObjects|honeybee_grasshopper_core</c>) → ключ
+    /// плагина (<c>Libraries|ladybug_grasshopper</c>); «» — «Отвязать». Для всех версий Rhino.
+    /// </summary>
+    public Dictionary<string, string>? ManualBindings { get; set; }
+
+    /// <summary>0.4.19 (FR-57f): пакеты, у которых часть для Grasshopper 2 отключена пользователем («&lt;цель&gt;|&lt;имя&gt;»).</summary>
+    public List<string>? Gh2Off { get; set; }
+
+    /// <summary>0.4.22 (FR-57f): часть включена, но добавлять её в список Grasshopper 2 пользователь не захотел — при обновлении не спрашивать.</summary>
+    public List<string>? Gh2Unlisted { get; set; }
+
+    /// <summary>
+    /// 0.4.20 (FR-57f): обновлённые пакеты, к прежней версии которых ведёт строка списка Grasshopper 2, добавленная не YakUI, —
+    /// предложить замену, когда Rhino закрыт. После ответа запись снимается.
+    /// </summary>
+    public List<string>? Gh2Replace { get; set; }
+
+    /// <summary>0.4.24 (FR-57f): отказ от этой замены («&lt;цель&gt;|&lt;имя&gt;|&lt;версия&gt;») — для этой версии больше не спрашивать.</summary>
+    public List<string>? Gh2Declined { get; set; }
+
+    /// <summary>0.4.19 (FR-57g): плагин в Libraries → версии Rhino, установленные, когда выбирали, где его загружать.</summary>
+    public Dictionary<string, List<int>>? GhKnownMajors { get; set; }
+
+    /// <summary>Размер и положение главного окна (FR-110h); null — по умолчанию, по центру экрана.</summary>
+    public WindowGeometry? Window { get; set; }
+
+    /// <summary>Ширина карточки пакета в каталоге, px (FR-30); null — по умолчанию.</summary>
+    public double? CatalogCardWidth { get; set; }
+
     /// <summary>Язык интерфейса (FR-82); применяется после перезапуска.</summary>
     public AppLanguage Language { get; set; }
 
-    /// <summary>Прокси (FR-95): по умолчанию «Системный».</summary>
-    public YakUI.Core.Net.ProxySettings? Proxy { get; set; }
 
     public string ResolveDownloadsDirectory(string dataDirectory) =>
-        string.IsNullOrWhiteSpace(DownloadsDirectory) ? Path.Combine(dataDirectory, "downloads") : DownloadsDirectory;
+        string.IsNullOrWhiteSpace(DownloadsDirectory) ? Path.Combine(dataDirectory, "downloads") : PathExpander.Expand(DownloadsDirectory); // FR-41a
 
     public static AppSettings CreateDefault()
     {
@@ -129,8 +186,10 @@ public sealed class AppSettings
         ConfirmedUnsignedYakSha256 ??= [];
         if (string.IsNullOrWhiteSpace(LogLevel))
             LogLevel = "Info";
-        Proxy ??= new YakUI.Core.Net.ProxySettings();
         if (ReleaseTypeRules is null || ReleaseTypeRules.Count == 0)
             ReleaseTypeRules = [.. YakUI.Core.Targets.ReleaseTypeRules.Defaults];
     }
 }
+
+/// <summary>Положение (px экрана) и размер (DIP) окна в обычном состоянии и признак «развёрнуто».</summary>
+public sealed record WindowGeometry(int X, int Y, double Width, double Height, bool Maximized);

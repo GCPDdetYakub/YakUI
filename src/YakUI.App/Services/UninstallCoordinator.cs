@@ -31,7 +31,7 @@ public sealed class UninstallCoordinator
         _dialogs = dialogs;
     }
 
-    public async Task<UninstallOutcome?> UninstallAsync(RhinoTarget target, string name)
+    public async Task<UninstallOutcome?> UninstallAsync(RhinoTarget target, string name, bool plugin = false)
     {
         UninstallPreview preview;
         try
@@ -47,7 +47,8 @@ public sealed class UninstallCoordinator
             return Failed(blocked);
 
         var message = ConfirmText(preview, target);
-        if (!await _dialogs.ConfirmAsync(Strings.Un_Title, message, Strings.Un_Button))
+        // 0.4.16: local package — «Удаление плагина», package — «Удаление пакета».
+        if (!await _dialogs.ConfirmAsync(plugin ? Strings.Un_TitlePlugin : Strings.Un_Title, message, Strings.Un_Button))
             return null;
 
         try
@@ -64,7 +65,7 @@ public sealed class UninstallCoordinator
     }
 
     /// <summary>Удалить отмеченные пакеты цели (FR-59): одно подтверждение со всеми версиями, затем по очереди.</summary>
-    public async Task<UninstallOutcome?> UninstallManyAsync(RhinoTarget target, IReadOnlyList<string> names)
+    public async Task<UninstallOutcome?> UninstallManyAsync(RhinoTarget target, IReadOnlyList<string> names, bool confirmed = false)
     {
         var previews = new List<UninstallPreview>();
         var blocked = new List<string>();
@@ -80,13 +81,13 @@ public sealed class UninstallCoordinator
         if (previews.Count == 0)
             return Failed(string.Join(" ", blocked));
 
-        var text = string.Format(CultureInfo.CurrentCulture, Strings.Un_ConfirmMany, previews.Count, target.DisplayName) + Environment.NewLine
+        var text = string.Format(CultureInfo.CurrentCulture, Strings.Un_ConfirmMany, previews.Count, target.FullNumberName) + Environment.NewLine
             + string.Join(Environment.NewLine, previews.Select(p => $"• {p.Name}: {string.Join(", ", p.Versions)}"));
         if (previews.Any(p => p.RhinoRunning))
             text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, Strings.Un_Running, target.DisplayName);
         if (blocked.Count > 0)
             text += Environment.NewLine + string.Join(Environment.NewLine, blocked);
-        if (!await _dialogs.ConfirmAsync(Strings.Un_Title, text, Strings.Un_Button))
+        if (!confirmed && !await _dialogs.ConfirmAsync(Strings.Un_Title, text, Strings.Un_Button))
             return null;
 
         var lines = new List<string>();
@@ -118,7 +119,7 @@ public sealed class UninstallCoordinator
         var lines = new List<string>
         {
             string.Format(CultureInfo.CurrentCulture, Strings.Un_Confirm,
-                preview.Versions.Count == 1 ? $"{preview.Name} {preview.Versions[0]}" : preview.Name, target.DisplayName),
+                preview.Versions.Count == 1 ? $"{preview.Name} {preview.Versions[0]}" : preview.Name, target.FullNumberName),
         };
         if (preview.Versions.Count > 1)
             lines.Add(string.Format(CultureInfo.CurrentCulture, Strings.Un_AllVersions, string.Join(", ", preview.Versions)));

@@ -4,162 +4,413 @@
         xmlns:svc="using:YakUI.App.Services"
         xmlns:r="using:YakUI.App.Resources"
         xmlns:v="using:YakUI.App.Views"
+        xmlns:c="using:YakUI.App.Converters"
         x:Class="YakUI.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="{x:Static r:Strings.AppTitle}"
+        Icon="/Assets/YakUI.ico"
         Width="1200" Height="760" MinWidth="900" MinHeight="560"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaChromeHints="NoChrome" ExtendClientAreaTitleBarHeightHint="0"
         WindowStartupLocation="CenterScreen">
+
+  <!-- FR-21a: F5 — обновить каталог сейчас. -->
+  <Window.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding CatalogStatus.RefreshCommand}" />
+  </Window.KeyBindings>
+
+  <Window.Resources>
+    <c:ScreenIconConverter x:Key="ScreenIcon" />
+  </Window.Resources>
+
+  <Window.Styles>
+    <!-- FR-110h (2): сегментные переключатели шапки, как в RIR_PluginManager 1.21.0: подложка Surface2, рамка Line, r 8,
+         отступ 2; выбранный — Surface с внутренней обводкой Text, r 6; Plex Mono 11 ЗАГЛАВНЫМИ. -->
+    <Style Selector="Border.hseg">
+      <Setter Property="Height" Value="40" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+      <Setter Property="Padding" Value="2" />
+    </Style>
+    <Style Selector="Button.hseg">
+      <Setter Property="Height" Value="34" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource Text2}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.hseg:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Button.hseg.on /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Button.hseg:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.hseg.on:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+    </Style>
+    <!-- FR-110h (1): кнопки окна — как «закрыть» в RIR: 40×40, рамка Line, r 8, значок Text; наведение — фон Bg и рамка Text. -->
+    <Style Selector="Button.win">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.win:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Button.win Path">
+      <Setter Property="Stroke" Value="{DynamicResource Text}" />
+      <Setter Property="StrokeThickness" Value="1.6" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="StrokeJoin" Value="Round" />
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="Stretch" Value="Uniform" />
+    </Style>
+    <!-- Боковое меню (FR-110f, макет G): 56 px, при наведении или фокусе — 208 px поверх содержимого с тенью. -->
+    <Style Selector="Border.rail">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+      <Setter Property="Padding" Value="8,16" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Width" Duration="0:0:0.16" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.rail:pointerover, Border.rail.keyboard">
+      <Setter Property="Width" Value="208" />
+      <Setter Property="BoxShadow" Value="8 0 24 0 #14000000" />
+    </Style>
+    <Style Selector="ListBox.rail">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="ListBox.rail ListBoxItem" x:DataType="vm:ScreenViewModel">
+      <Setter Property="DockPanel.Dock" Value="{Binding Dock}" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="Padding" Value="11,0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Foreground" Value="{DynamicResource Text2}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox.rail ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="ListBox.rail ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <!-- Текущий раздел — подложка Surface и черта Accent слева. -->
+    <Style Selector="ListBox.rail ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="ListBox.rail ListBoxItem:selected TextBlock.navLabel">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Path.navIcon">
+      <Setter Property="Stroke" Value="{DynamicResource Text2}" />
+      <Setter Property="StrokeThickness" Value="1.6" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="StrokeJoin" Value="Round" />
+    </Style>
+    <Style Selector="ListBox.rail ListBoxItem:selected Path.navIcon">
+      <Setter Property="Stroke" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="TextBlock.navLabel">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.rail:pointerover TextBlock.navLabel, Border.rail.keyboard TextBlock.navLabel">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <!-- Список внутри рамки RHINO — без своей рамки и фона. -->
+    <Style Selector="ComboBox.bare">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="MinHeight" Value="36" />
+    </Style>
+    <Style Selector="ComboBox.bare:pointerover /template/ Border#Background">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+  </Window.Styles>
 
   <DockPanel>
 
-    <!-- Заголовок: выпадающий список Rhino (FR-81, 14.1). Настройки — в левой панели. -->
-    <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderBackground}"
-            BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="16,10">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto">
-        <TextBlock Grid.Column="0" Text="{x:Static r:Strings.AppTitle}" FontSize="18" FontWeight="SemiBold"
-                   VerticalAlignment="Center" Margin="0,0,24,0" />
+    <!-- Шапка (макет G, FR-110e): логотип, сразу за ним выбор Rhino в рамке с подписью RHINO; справа hosts. Разделы — в боковом меню (FR-110f). -->
+    <!-- FR-110h (1): своя шапка 64 px вместо системной рамки: перетаскивание за шапку, двойной щелчок — развернуть / вернуть. -->
+    <Border x:Name="TitleBar" DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,0,12,0" Height="64"
+            Background="{DynamicResource Bg}">
+      <Grid x:Name="HeaderGrid" ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Column="0" x:Name="HeaderLogo" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="0,0,20,0">
+          <Image Source="/Assets/YakUI-head.png" Width="28" Height="28" RenderOptions.BitmapInterpolationMode="HighQuality" />
+          <TextBlock Text="{x:Static r:Strings.AppTitle}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
+        </StackPanel>
 
-        <TextBlock Grid.Column="1" Text="{x:Static r:Strings.Target_Label}" VerticalAlignment="Center" Margin="0,0,8,0" />
-        <ComboBox Grid.Column="2" x:Name="TargetCombo" MinWidth="420" MaxDropDownHeight="520"
-                  ItemsSource="{Binding Target.Items}"
-                  SelectedItem="{Binding Target.SelectedItem}">
-          <ComboBox.Styles>
-            <!-- FR-81g: предварительные выпуски выделяются цветом. -->
-            <Style Selector="TextBlock.prerelease">
-              <Setter Property="Foreground" Value="{DynamicResource StatusBackwardFg}" />
-              <Setter Property="FontWeight" Value="SemiBold" />
-            </Style>
-            <Style Selector="ComboBoxItem" x:DataType="vm:TargetListItem">
-              <Setter Property="IsEnabled" Value="{Binding IsSelectable}" />
-              <Setter Property="ToolTip.Tip" Value="{Binding Tooltip}" />
-            </Style>
-          </ComboBox.Styles>
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:TargetListItem">
-              <Panel>
-                <TextBlock Classes="groupHeader" Text="{Binding Title}" IsVisible="{Binding IsHeader}" Margin="0,4,0,0" />
-                <Separator IsVisible="{Binding IsSeparator}" Margin="0,2" />
-                <StackPanel IsVisible="{Binding IsSelectable}" Spacing="1">
-                  <TextBlock Text="{Binding Title}" Classes.prerelease="{Binding IsPrerelease}" />
-                  <TextBlock Classes="muted" FontSize="11" Text="{Binding Subtitle}"
-                             IsVisible="{Binding Subtitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </StackPanel>
-              </Panel>
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+        <!-- Выбор Rhino (FR-81, 14.1, FR-110e): рамка 40 px r 8, подпись RHINO и список «8.36 · .NET 10». -->
+        <Border Grid.Column="1" x:Name="RhinoPicker" HorizontalAlignment="Left" Height="40" CornerRadius="8" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                Background="{DynamicResource Surface}" Padding="12,0,4,0" VerticalAlignment="Center">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+            <TextBlock Classes="caption" Text="RHINO" VerticalAlignment="Center" Margin="0,0,4,0" />
+        <ComboBox x:Name="TargetCombo" Grid.Column="1" Classes="mono bare" MinWidth="120" MaxDropDownHeight="520"
+                      ItemsSource="{Binding Target.Items}" SelectedItem="{Binding Target.SelectedItem}"
+                      ToolTip.Tip="{Binding Target.FilterText}" VerticalAlignment="Center">
+              <ComboBox.Styles>
+                <!-- FR-81g: предварительные выпуски выделяются цветом. -->
+                <Style Selector="TextBlock.prerelease">
+                  <Setter Property="Foreground" Value="{DynamicResource StatusCompat}" />
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                </Style>
+                <Style Selector="ComboBoxItem" x:DataType="vm:TargetListItem">
+                  <Setter Property="IsEnabled" Value="{Binding IsSelectable}" />
+                  <Setter Property="ToolTip.Tip" Value="{Binding Tooltip}" />
+                </Style>
+              </ComboBox.Styles>
+              <!-- В закрытом списке — только «8.36 · .NET 10» (FR-110e); путь — в раскрытом списке и подсказке. -->
+              <ComboBox.SelectionBoxItemTemplate>
+                <DataTemplate x:DataType="vm:TargetListItem">
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ComboBox.SelectionBoxItemTemplate>
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:TargetListItem">
+                  <Panel>
+                    <TextBlock Classes="groupHeader" Text="{Binding Title, Converter={StaticResource Upper}}" IsVisible="{Binding IsHeader}" Margin="0,4,0,0" />
+                    <Separator IsVisible="{Binding IsSeparator}" Margin="0,2" />
+                    <StackPanel IsVisible="{Binding IsSelectable}" Spacing="1">
+                      <TextBlock Text="{Binding Title}" Classes.prerelease="{Binding IsPrerelease}" />
+                      <TextBlock Classes="muted" FontSize="11" Text="{Binding Subtitle}"
+                                 IsVisible="{Binding Subtitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                  </Panel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
 
-        <!-- Сервис-релиз — только для неустановленной версии (FR-81c). -->
-        <TextBlock Grid.Column="3" Text="{x:Static r:Strings.Target_ServiceRelease}" VerticalAlignment="Center"
-                   Margin="16,0,8,0" IsVisible="{Binding Target.IsServiceReleaseVisible}" />
-        <ComboBox Grid.Column="4" x:Name="ServiceReleaseCombo" MinWidth="150"
-                  IsVisible="{Binding Target.IsServiceReleaseVisible}"
-                  ItemsSource="{Binding Target.ServiceReleases}"
-                  SelectedItem="{Binding Target.SelectedServiceRelease}">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:ServiceReleaseOption">
-              <TextBlock Text="{Binding Title}" />
-            </DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
-
-        <TextBlock Grid.Column="5" Classes="muted" Text="{Binding Target.FilterText}" VerticalAlignment="Center"
-                   Margin="16,0" TextTrimming="CharacterEllipsis" />
+            <!-- Сервис-релиз — только для неустановленной версии (FR-81c). -->
+            <ComboBox x:Name="ServiceReleaseCombo" Grid.Column="2" Classes="mono bare" MinWidth="120"
+                      IsVisible="{Binding Target.IsServiceReleaseVisible}"
+                      ItemsSource="{Binding Target.ServiceReleases}"
+                      SelectedItem="{Binding Target.SelectedServiceRelease}"
+                      ToolTip.Tip="{x:Static r:Strings.Target_ServiceRelease}" VerticalAlignment="Center">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ServiceReleaseOption">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+        </Border>
 
         <!-- «Открыть hosts» и индикатор контрольных строк (FR-86, FR-89c). -->
-        <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsVisible="{Binding Hosts, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <TextBlock x:Name="HostsIndicator" Classes="muted" VerticalAlignment="Center"
+        <StackPanel Grid.Column="2" x:Name="HeaderRight" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="16,0,0,0">
+          <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Hosts, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <!-- FR-110h (17): в узком окне прячется эта строка, остальное в шапке видно всегда. -->
+          <Panel x:Name="HostsSlot">
+          <TextBlock x:Name="HostsIndicator" Classes="mono muted" FontSize="11" VerticalAlignment="Center"
                      Text="{Binding Hosts.IndicatorText, FallbackValue=''}" IsVisible="{Binding Hosts.IsIndicatorVisible, FallbackValue=False}"
                      ToolTip.Tip="{Binding Hosts.IndicatorTooltip, FallbackValue=''}" />
+          </Panel>
           <Button x:Name="OpenHostsButton" Content="{x:Static r:Strings.Hosts_Open}" Command="{Binding Hosts.OpenHostsCommand, FallbackValue={x:Null}}"
                   ToolTip.Tip="{x:Static r:Strings.Hosts_OpenTip}" />
+          </StackPanel>
+          <!-- FR-82: язык «RU | EN» — сразу, без перезапуска. -->
+          <Border x:Name="LanguageSwitch" Classes="hseg" ToolTip.Tip="{Binding LanguageReason}">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button x:Name="LangRu" Classes="hseg" Classes.on="{Binding IsRussian}" Content="RU" Command="{Binding SetLanguageCommand}" CommandParameter="ru" />
+              <Button x:Name="LangEn" Classes="hseg" Classes.on="{Binding IsEnglish}" Content="EN" Command="{Binding SetLanguageCommand}" CommandParameter="en" />
+            </StackPanel>
+          </Border>
+          <!-- FR-83: «СВЕТЛАЯ | ТЁМНАЯ». -->
+          <Border x:Name="ThemeSwitch" Classes="hseg">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button x:Name="ThemeLight" Classes="hseg" Classes.on="{Binding !IsDark}" Content="{Binding Source={x:Static r:Strings.Hdr_Light}, Converter={StaticResource Upper}}"
+                      Command="{Binding SetThemeCommand}" CommandParameter="light" />
+              <Button x:Name="ThemeDark" Classes="hseg" Classes.on="{Binding IsDark}" Content="{Binding Source={x:Static r:Strings.Hdr_Dark}, Converter={StaticResource Upper}}"
+                      Command="{Binding SetThemeCommand}" CommandParameter="dark" />
+            </StackPanel>
+          </Border>
+          <!-- FR-110h (1): кнопки окна. -->
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+            <Button x:Name="MinimizeButton" Classes="win" Click="OnMinimize" ToolTip.Tip="{x:Static r:Strings.Win_Minimize}">
+              <!-- 0.4.14: у горизонтальной черты нулевая высота — Stretch=Uniform сжимал её в точку у верхнего края; координаты сразу в рамке 16×16. -->
+              <Path Data="M0,8 H16" Stretch="None" />
+            </Button>
+            <Button x:Name="MaximizeButton" Classes="win" Click="OnMaximize" ToolTip.Tip="{x:Static r:Strings.Win_Maximize}">
+              <Panel>
+                <Path x:Name="MaximizeIcon" Data="M5,5 H19 V19 H5 Z" />
+                <Path x:Name="RestoreIcon" Data="M8,8 H19 V19 H8 Z M5,16 V5 H16" IsVisible="False" />
+              </Panel>
+            </Button>
+            <Button x:Name="CloseButton" Classes="win" Click="OnClose" ToolTip.Tip="{x:Static r:Strings.Win_Close}">
+              <Path Data="M6,6 L18,18 M18,6 L6,18" />
+            </Button>
+          </StackPanel>
         </StackPanel>
 
       </Grid>
     </Border>
 
-    <!-- Строка фоновых операций (FR-84). -->
-    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="16,6">
+    <!-- Нижняя строка (макет G, 4.9): слева текущая операция с акцентной точкой; справа состояние кэша каталога и Food4Rhino ↗ (счётчик показанных — над каталогом, FR-110e). -->
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,8">
       <Grid ColumnDefinitions="*,Auto">
-      <!-- Справа: состояние кэша каталога (FR-21, FR-29) и ссылка Food4Rhino (FR-100). -->
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="16,0,0,0">
-        <ProgressBar IsIndeterminate="True" Width="40" MinWidth="40" IsVisible="{Binding CatalogStatus.IsBusy}" />
-        <TextBlock x:Name="CatalogStatusText" Classes="muted" Text="{Binding CatalogStatus.Text}" VerticalAlignment="Center" />
-        <Button x:Name="Food4RhinoLink" Classes="link" Command="{Binding OpenFood4RhinoCommand}" ToolTip.Tip="{x:Static r:Strings.Status_Food4RhinoTip}">
-          <TextBlock Text="Food4Rhino" TextDecorations="Underline" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center" Margin="16,0,0,0">
+          <!-- NFR-01a: новая версия YakUI — ссылка на страницу выпуска. -->
+          <Button x:Name="YakUiUpdateLink" Classes="link" MinHeight="0" Command="{Binding Updates.OpenReleaseCommand, FallbackValue={x:Null}}"
+                  IsVisible="{Binding Updates.HasUpdate, FallbackValue=False}">
+            <TextBlock Classes="mono" FontSize="11" Foreground="{DynamicResource Accent}" Text="{Binding Updates.FooterText, FallbackValue=''}" TextDecorations="Underline" />
+          </Button>
+          <!-- FR-21a: щелчок — обновить каталог сейчас (как F5). -->
+          <Button x:Name="CatalogStatusButton" Classes="link" MinHeight="0" Padding="0" Command="{Binding CatalogStatus.RefreshCommand}"
+                  ToolTip.Tip="{x:Static r:Strings.Catalog_RefreshTip}" VerticalAlignment="Center">
+            <TextBlock x:Name="CatalogStatusText" Classes="mono muted" FontSize="11" Text="{Binding CatalogStatus.Text}" />
+          </Button>
+          <!-- FR-100a: каталог сообщества (не McNeel). -->
+          <Button x:Name="RhinoPackagesLink" Classes="link" Command="{Binding OpenRhinoPackagesCommand}" ToolTip.Tip="rhinopackages.github.io" MinHeight="0">
+            <TextBlock Classes="mono" FontSize="11" Text="RhinoPackages ↗" TextDecorations="Underline" />
+          </Button>
+          <Button x:Name="Food4RhinoLink" Classes="link" Command="{Binding OpenFood4RhinoCommand}" ToolTip.Tip="{x:Static r:Strings.Status_Food4RhinoTip}" MinHeight="0">
+            <TextBlock Classes="mono" FontSize="11" Text="Food4Rhino ↗" TextDecorations="Underline" />
+          </Button>
+        </StackPanel>
+        <!-- FR-38: ход загрузки — слева, пока что-то качается; щелчок — «Загрузки». -->
+        <Button Grid.Column="0" x:Name="DownloadStatusButton" Classes="link" MinHeight="0" Padding="0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                Command="{Binding ShowDownloadsCommand}" IsVisible="{Binding Downloads.StatusLine, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+          <Panel>
+            <TextBlock Classes="mono" FontSize="11" Text="{Binding Downloads.StatusLine, FallbackValue=''}" IsVisible="{Binding !Downloads.StatusLineIsError, FallbackValue=True}" />
+            <TextBlock Classes="mono" FontSize="11" Foreground="{DynamicResource Error}" Text="{Binding Downloads.StatusLine, FallbackValue=''}" IsVisible="{Binding Downloads.StatusLineIsError, FallbackValue=False}" />
+          </Panel>
         </Button>
-      </StackPanel>
-      <Panel Grid.Column="0">
-        <TextBlock Classes="muted" Text="{x:Static r:Strings.Status_Ready}" IsVisible="{Binding !Operations.Items.Count}" />
-        <ItemsControl ItemsSource="{Binding Operations.Items}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="svc:BackgroundOperation">
-              <Grid ColumnDefinitions="Auto,160,*,Auto,Auto" Margin="0,2">
-                <TextBlock Grid.Column="0" Text="{Binding Title}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                <ProgressBar Grid.Column="1" IsIndeterminate="{Binding IsIndeterminate}" Value="{Binding Progress}"
-                             IsVisible="{Binding IsRunning}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Detail}" VerticalAlignment="Center"
-                           Margin="12,0" TextTrimming="CharacterEllipsis" />
-                <Button Grid.Column="3" Content="{x:Static r:Strings.Status_Cancel}" Command="{Binding CancelCommand}"
-                        IsVisible="{Binding IsRunning}" IsEnabled="{Binding CanCancel}" Padding="8,2" />
-                <Button Grid.Column="4" Content="{x:Static r:Strings.Status_Dismiss}" Command="{Binding DismissCommand}"
-                        IsVisible="{Binding IsFinishedWithMessage}" Padding="8,2" />
-              </Grid>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </Panel>
+        <Panel Grid.Column="0" IsVisible="{Binding Downloads.StatusLine, Converter={x:Static ObjectConverters.IsNull}, FallbackValue=True}">
+          <!-- 0.4.13: сканирование «Установленных» — как ход загрузки, слева; поверх содержимого ничего не рисуется. -->
+          <StackPanel x:Name="ScanStatusLine" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"
+                      IsVisible="{Binding Installed.ScanStatus, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+            <Ellipse Classes="dot accent" />
+            <TextBlock Classes="mono" FontSize="11" Text="{Binding Installed.ScanStatus, FallbackValue=''}" VerticalAlignment="Center" />
+            <ProgressBar IsIndeterminate="True" MinHeight="2" Height="2" Width="120" MinWidth="0" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Classes="mono muted" FontSize="11" Text="{x:Static r:Strings.Status_Ready}" VerticalAlignment="Center">
+            <TextBlock.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="!Operations.Items.Count" />
+                <Binding Path="Installed.ScanStatus" Converter="{x:Static ObjectConverters.IsNull}" FallbackValue="True" />
+              </MultiBinding>
+            </TextBlock.IsVisible>
+          </TextBlock>
+          <ItemsControl ItemsSource="{Binding Operations.Items}" IsVisible="{Binding Installed.ScanStatus, Converter={x:Static ObjectConverters.IsNull}, FallbackValue=True}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="svc:BackgroundOperation">
+                <Grid ColumnDefinitions="Auto,Auto,120,*,Auto,Auto" Margin="0,1">
+                  <Ellipse Grid.Column="0" Classes="dot accent" Margin="0,0,8,0" IsVisible="{Binding IsRunning}" />
+                  <TextBlock Grid.Column="1" Classes="mono" FontSize="11" Text="{Binding Title}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                  <ProgressBar Grid.Column="2" IsIndeterminate="{Binding IsIndeterminate}" Value="{Binding Progress}" MinHeight="2" Height="2" MinWidth="0"
+                               Foreground="{DynamicResource Accent}" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Classes="mono muted" FontSize="11" Text="{Binding Detail}" VerticalAlignment="Center"
+                             Margin="12,0" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                  <Button Grid.Column="4" Classes="link" MinHeight="0" Content="{x:Static r:Strings.Status_Cancel}" Command="{Binding CancelCommand}"
+                          IsVisible="{Binding IsRunning}" IsEnabled="{Binding CanCancel}" Margin="0,0,12,0" />
+                  <Button Grid.Column="5" Classes="link" MinHeight="0" Content="{x:Static r:Strings.Status_Dismiss}" Command="{Binding DismissCommand}"
+                          IsVisible="{Binding IsFinishedWithMessage}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Panel>
       </Grid>
     </Border>
 
-    <!-- Навигация по экранам (FR-80). -->
-    <Border DockPanel.Dock="Left" Width="200" Background="{DynamicResource NavBackground}"
-            BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
-      <ListBox x:Name="Navigation" ItemsSource="{Binding Screens}" SelectedItem="{Binding SelectedScreen}"
-               Background="Transparent" Margin="0,8">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:ScreenViewModel">
-            <TextBlock Text="{Binding Title}" Margin="8,4" />
+    <!-- Боковое меню (FR-110f) поверх левой полосы 56 px: при наведении раскрывается до 208 px, содержимое не сдвигается. -->
+    <Grid ColumnDefinitions="56,*">
+      <!-- Текущий экран. -->
+      <ContentControl Grid.Column="1" Content="{Binding SelectedScreen}" Margin="24,20,24,16">
+        <ContentControl.DataTemplates>
+          <DataTemplate DataType="vm:CatalogViewModel">
+            <v:CatalogView />
           </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-    </Border>
+          <DataTemplate DataType="vm:InstalledViewModel">
+            <v:InstalledView />
+          </DataTemplate>
+          <DataTemplate DataType="vm:DownloadsViewModel">
+            <v:DownloadsView />
+          </DataTemplate>
+          <DataTemplate DataType="vm:JournalViewModel">
+            <v:JournalView />
+          </DataTemplate>
+          <DataTemplate DataType="vm:SettingsViewModel">
+            <v:SettingsView />
+          </DataTemplate>
+          <DataTemplate DataType="vm:PlaceholderScreenViewModel">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="screenTitle" Text="{Binding Title}" />
+              <TextBlock Classes="muted" Text="{Binding Message}" />
+              <Border IsVisible="{Binding ShowsTarget}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                      CornerRadius="6" Padding="14" Margin="0,8,0,0" HorizontalAlignment="Left" MinWidth="460">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="groupHeader" Text="{x:Static r:Strings.Placeholder_CurrentTarget}" />
+                  <TextBlock Text="{Binding Target.SelectedItem.Title, FallbackValue=''}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Target.FilterText}" />
+                  <TextBlock Classes="muted" Text="{Binding Target.CapabilitiesText}" TextWrapping="Wrap" MaxWidth="560" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.DataTemplates>
+      </ContentControl>
 
-    <!-- Текущий экран. -->
-    <ContentControl Content="{Binding SelectedScreen}" Margin="24,20">
-      <ContentControl.DataTemplates>
-        <DataTemplate DataType="vm:CatalogViewModel">
-          <v:CatalogView />
-        </DataTemplate>
-        <DataTemplate DataType="vm:InstalledViewModel">
-          <v:InstalledView />
-        </DataTemplate>
-        <DataTemplate DataType="vm:DownloadsViewModel">
-          <v:DownloadsView />
-        </DataTemplate>
-        <DataTemplate DataType="vm:JournalViewModel">
-          <v:JournalView />
-        </DataTemplate>
-        <DataTemplate DataType="vm:SettingsViewModel">
-          <v:SettingsView />
-        </DataTemplate>
-        <DataTemplate DataType="vm:PlaceholderScreenViewModel">
-          <StackPanel Spacing="12">
-            <TextBlock Classes="screenTitle" Text="{Binding Title}" />
-            <TextBlock Classes="muted" Text="{Binding Message}" />
-            <Border IsVisible="{Binding ShowsTarget}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
-                    CornerRadius="6" Padding="14" Margin="0,8,0,0" HorizontalAlignment="Left" MinWidth="460">
-              <StackPanel Spacing="6">
-                <TextBlock Classes="groupHeader" Text="{x:Static r:Strings.Placeholder_CurrentTarget}" />
-                <TextBlock Text="{Binding Target.SelectedItem.Title, FallbackValue=''}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding Target.FilterText}" />
-                <TextBlock Classes="muted" Text="{Binding Target.CapabilitiesText}" TextWrapping="Wrap" MaxWidth="560" />
+      <Border Grid.ColumnSpan="2" x:Name="NavRail" Classes="rail" HorizontalAlignment="Left" ZIndex="10">
+        <ListBox x:Name="Navigation" Classes="rail" ItemsSource="{Binding Screens}" SelectedItem="{Binding SelectedScreen}">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <DockPanel LastChildFill="False" />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ScreenViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="14" ToolTip.Tip="{Binding Title}" ToolTip.Placement="Right" ToolTip.HorizontalOffset="24">
+                <Path Classes="navIcon" Data="{Binding Kind, Converter={StaticResource ScreenIcon}}" Width="18" Height="18" Stretch="Uniform" />
+                <TextBlock Classes="navLabel" Text="{Binding Title}" VerticalAlignment="Center" />
               </StackPanel>
-            </Border>
-          </StackPanel>
-        </DataTemplate>
-      </ContentControl.DataTemplates>
-    </ContentControl>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+    </Grid>
 
   </DockPanel>
 </Window>

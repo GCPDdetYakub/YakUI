@@ -24,15 +24,23 @@ public static class Program
     public const int ExitError = 1;
     public const int ExitUsage = 2;
 
+    /// <summary>Платформа; в тестах — временные папки и без реестра.</summary>
+    internal static Func<WindowsPlatform> CreatePlatform { get; set; } = () => new WindowsPlatform();
+
+    /// <summary>Ответы сервера и файлы в тестах; null — сеть.</summary>
+    internal static HttpMessageHandler? ServerHandler { get; set; }
+
     public static async Task<int> Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
+        // 21.9: запуск изнутри MSIX-приложения — запись в существующие файлы данных перенаправляется в папку пакета.
+        if (YakUI.Platform.Windows.WindowsPackageContext.DetectRedirectingPackage(new YakUI.Platform.Windows.WindowsPlatformPaths().DataDirectory) is { } package)
+            Console.Error.WriteLine($"Внимание: YakUI.Cli запущен изнутри приложения {package}; Windows перенаправляет запись в %LOCALAPPDATA%\\Packages\\{package}\\LocalCache. Запустите из обычной консоли.");
+
         // Консоль YakUI — на русском (FR-82 относится к окну); сообщения ядра — на том же языке.
         YakUI.Core.Localization.UiLanguage.Apply(YakUI.Core.Settings.AppLanguage.Russian);
 
-        // FR-95: прокси из настроек — для всех запросов CLI и для yak.
-        YakUI.Core.Net.SwitchableProxy.Shared.Settings = new SettingsStore(new WindowsPlatform().Paths.ConfigDirectory).Load().Proxy ?? new();
 
         if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
         {
@@ -105,12 +113,8 @@ public static class Program
         }
 
         using var app = await Composition.CreateAsync(ct);
-        var report = EnvironmentReport.Build(app.Targets, app.Library.Tools, app.Library.SelectFor, app.Platform.Paths, app.Settings, DateTimeOffset.Now);
-
-        // ОВ-19 (21.5): галочка «Automatically update packages when Rhino starts».
-        var autoUpdate = new RhinoAutoUpdateReader(app.Platform.FileSystem, app.Platform.Paths);
-        report += Environment.NewLine + "Автообновление пакетов Rhino (ОВ-19)" + Environment.NewLine
-            + string.Concat(app.Targets.Select(t => $"  Rhino {t.Major}: {autoUpdate.Read(t.Major) switch { AutoUpdateState.Enabled => "включено", AutoUpdateState.Disabled => "выключено", _ => "нет такой настройки" }}{Environment.NewLine}"));
+        var report = EnvironmentReport.BuildFull(app.Targets, app.Library.Tools, app.Library.SelectFor, app.Platform.Paths, app.Settings,
+            new RhinoAutoUpdateReader(app.Platform.FileSystem, app.Platform.Paths), DateTimeOffset.Now);
 
         if (outFile is null)
         {
@@ -168,7 +172,7 @@ public static class Program
                 return Usage($"Неизвестный аргумент «{a}». Ожидается: catalog [--rebuild]");
         }
 
-        var platform = new WindowsPlatform();
+        var platform = CreatePlatform();
         var settings = new SettingsStore(platform.Paths.ConfigDirectory).Load();
         using var db = OpenDatabase(platform.Paths);
         var log = new FileLog(Path.Combine(platform.Paths.DataDirectory, "logs"), FileLog.ParseLevel(settings.LogLevel));
@@ -265,12 +269,12 @@ public static class Program
                         Sort = args[++i] switch
                         {
                             "name" => YakUI.Core.Catalog.CatalogSort.Name,
-                            "month" => YakUI.Core.Catalog.CatalogSort.DownloadsLastMonth,
                             "updated" => YakUI.Core.Catalog.CatalogSort.Updated,
                             "created" => YakUI.Core.Catalog.CatalogSort.Created,
-                            _ => YakUI.Core.Catalog.CatalogSort.Downloads,
+                            "favorites" => YakUI.Core.Catalog.CatalogSort.FavoritesFirst,
+                            _ => YakUI.Core.Catalog.CatalogSort.Name,
                         },
-                        Descending = args[i] != "name",
+                        Descending = args[i] is "updated" or "created",
                     };
                     break;
                 default:
@@ -278,10 +282,10 @@ public static class Program
             }
         }
 
-        var platform = new WindowsPlatform();
+        var platform = CreatePlatform();
         var settings = new SettingsStore(platform.Paths.ConfigDirectory).Load();
         using var db = OpenDatabase(platform.Paths);
-        using var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(settings.ApiBaseUrl!) });
+        using var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(settings.ApiBaseUrl!) }, ServerHandler);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var snapshot = new YakUI.Core.Catalog.CatalogService(api, db, TimeSpan.FromMinutes(settings.CatalogIndexTtlMinutes)).LoadSnapshot();
         var loadTime = sw.Elapsed;
@@ -330,17 +334,14 @@ public static class Program
 
     /// <summary>
     /// Скачать .yak в папку загрузок (FR-36, FR-37): версия (по умолчанию самая новая не-prerelease), лучший дистрибутив
-    /// для установленного Rhino той же major или первый не-Mac; <c>--all</c> — все дистрибутивы версии.
+    /// для установленного Rhino той же major или первый не-Mac. Файлы из папки загрузок YakUI не удаляет (FR-37c).
     /// </summary>
     private static async Task<int> DownloadAsync(string[] args, CancellationToken ct)
     {
-        var all = args.Contains("--all");
         int? major = null;
         var positional = new List<string>();
         for (var i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--all")
-                continue;
             if (args[i] == "--target" && i + 1 < args.Length && int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var m))
             {
                 major = m;
@@ -352,12 +353,12 @@ public static class Program
         }
 
         if (positional.Count is < 1 or > 2)
-            return Usage("Ожидается: download <пакет> [версия] [--all] [--target <major>]");
+            return Usage("Ожидается: download <пакет> [версия] [--target <major>]");
 
-        var platform = new WindowsPlatform();
+        var platform = CreatePlatform();
         var settings = new SettingsStore(platform.Paths.ConfigDirectory).Load();
         using var db = OpenDatabase(platform.Paths);
-        using var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(settings.ApiBaseUrl!) });
+        using var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(settings.ApiBaseUrl!) }, ServerHandler);
         var catalog = new YakUI.Core.Catalog.CatalogService(api, db, TimeSpan.FromMinutes(settings.CatalogIndexTtlMinutes));
         var versions = (await catalog.GetVersionsAsync(positional[0], ct)).Value;
         var version = positional.Count == 2
@@ -372,9 +373,7 @@ public static class Program
 
         var targets = new RhinoDiscovery(platform.Registry, platform.FileSystem, platform.Paths, new DotNetRuntimeTable(settings.DotNetRuntimes!), settings.ReleaseTypeRules).Discover();
         var release = targets.FirstOrDefault(t => major is null || t.Major == major)?.Release;
-        var dists = all
-            ? version.Distributions.ToList()
-            : new[] { (release is { } r ? CompatibilityRules.SelectBest(version.Distributions, d => d.Tag, r) : null)
+        var dists = new[] { (release is { } r ? CompatibilityRules.SelectBest(version.Distributions, d => d.Tag, r) : null)
                       ?? version.Distributions.FirstOrDefault(d => d.Tag.Platform != DistributionPlatform.Mac) }.OfType<YakUI.Core.Api.PackageDistribution>().ToList();
         if (dists.Count == 0)
         {
@@ -455,7 +454,7 @@ public static class Program
             return ExitError;
         }
 
-        using var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(app.Settings.ApiBaseUrl!) });
+        using var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(app.Settings.ApiBaseUrl!) }, ServerHandler);
         var catalog = new YakUI.Core.Catalog.CatalogService(api, app.Database, TimeSpan.FromMinutes(app.Settings.CatalogIndexTtlMinutes));
         var versions = (await catalog.GetVersionsAsync(positional[0], ct)).Value;
         var version = positional.Count == 2
@@ -478,19 +477,21 @@ public static class Program
 
         var log = new FileLog(Path.Combine(app.Platform.Paths.DataDirectory, "logs"), FileLog.ParseLevel(app.Settings.LogLevel));
         var journal = new OperationJournal(app.Database);
-        using var downloader = new YakUI.Core.Downloads.Downloader(app.Settings.ResolveDownloadsDirectory(app.Platform.Paths.DataDirectory),
-            new YakUI.Core.Downloads.DownloadRegistry(app.Database), log: log, journal: journal);
-        var queue = new YakUI.Core.Downloads.DownloadQueue(downloader);
-        var item = queue.Enqueue(new YakUI.Core.Downloads.DownloadRequest(dist.Url, dist.Filename ?? Path.GetFileName(new Uri(dist.Url).LocalPath),
-            positional[0], version.Version, dist.Tag.Original, dist.Size, version.CreatedAt));
-        await queue.Completion(item);
-        if (item.Record is not { } rec)
+        // FR-37c: файл — из папки загрузок пользователя или во временную папку cache\yak (удаляется после успеха).
+        using var files = InstallFilesFor(app, log, journal);
+        YakUI.Core.Downloads.DownloadRecord rec;
+        try
         {
-            Console.Error.WriteLine($"Не удалось скачать: {item.Error}");
+            rec = await files.Files.GetAsync(new YakUI.Core.Downloads.DownloadRequest(dist.Url, dist.Filename ?? Path.GetFileName(new Uri(dist.Url).LocalPath),
+                positional[0], version.Version, dist.Tag.Original, dist.Size, version.CreatedAt), null, ct);
+        }
+        catch (Exception e) when (e is YakUI.Core.Downloads.DownloadFailedException or HttpRequestException or IOException)
+        {
+            Console.Error.WriteLine($"Не удалось скачать: {e.Message}");
             return ExitError;
         }
 
-        Console.WriteLine($"Файл: {rec.Path} ({item.State})");
+        Console.WriteLine($"Файл: {rec.Path}{(files.Files.IsTemporary(rec) ? " (временный)" : " (из загрузок)")}");
         if (root is not null)
         {
             // Пользовательский путь (FR-42…FR-45).
@@ -505,18 +506,28 @@ public static class Program
             var cr = custom.Install(new YakUI.Core.Install.CustomInstallRequest(target, Path.GetFullPath(root), positional[0], version.Version,
                 unpack ? YakUI.Core.Install.InstallMode.Unpack : YakUI.Core.Install.InstallMode.Custom, YakFile: rec.Path, Sha256: rec.Sha256, Runtime: runtime));
             PrintCustom(cr);
+            files.Files.Release(rec);
             return ExitOk;
+        }
+
+        var unattended = UnattendedFor(app, journal);
+        if (unattended.ConflictFor(target, positional[0], rec.Path) is { } conflict)
+        {
+            files.Files.Release(rec);
+            Console.Error.WriteLine(conflict);
+            return ExitError;
         }
 
         var installer = new YakUI.Core.Install.StandardInstaller(app.Library, new YakCli(app.Platform.Processes, journal),
             new ProfileScanner(app.Platform.FileSystem), new YakUI.Core.Install.InstallRegistry(app.Database), app.Platform.RhinoProcesses, journal, log);
         var result = await installer.InstallAsync(new YakUI.Core.Install.InstallRequest(target, positional[0], version.Version, rec.Path, dist.Tag, rec.Sha256, forceBuiltIn), ct);
 
+        files.Files.Release(rec);
         Console.WriteLine($"Установлено: {result.Name} {result.Version} → {result.VersionDirectory}");
         Console.WriteLine($"Способ: {(result.Method == YakUI.Core.Install.InstallMethod.Yak ? "yak" : "встроенный установщик")}; yak list: {(result.VerifiedByYakList ? "подтверждено" : "не подтверждено")}");
         if (result.YakFailure is not null)
             Console.WriteLine($"Причина перехода на встроенный: {result.YakFailure}");
-        foreach (var w in result.Warnings)
+        foreach (var w in result.Warnings.Concat(unattended.TurnOffGrasshopper2(target, result.Name, result.Version, result.VersionDirectory)))
             Console.WriteLine($"Внимание: {w}");
         if (result.PendingRestart)
             Console.WriteLine($"{target.DisplayName} запущен — пакет загрузится после перезапуска.");
@@ -548,13 +559,35 @@ public static class Program
         return (positional, major, only);
     }
 
-    private sealed class CliPackageFiles(YakUI.Core.Catalog.CatalogService catalog, YakUI.Core.Downloads.Downloader downloader) : YakUI.Core.Install.IPackageFiles
+    private sealed class CliPackageFiles(YakUI.Core.Catalog.CatalogService catalog, YakUI.Core.Downloads.InstallFiles files) : YakUI.Core.Install.IPackageFiles
     {
         public async Task<IReadOnlyList<YakUI.Core.Api.PackageVersionInfo>> GetVersionsAsync(string name, CancellationToken ct) =>
             (await catalog.GetVersionsAsync(name, ct)).Value;
 
-        public async Task<YakUI.Core.Downloads.DownloadRecord> GetFileAsync(YakUI.Core.Downloads.DownloadRequest request, CancellationToken ct) =>
-            downloader.FindExisting(request.Url) ?? await downloader.DownloadAsync(request, null, ct);
+        public Task<YakUI.Core.Downloads.DownloadRecord> GetFileAsync(YakUI.Core.Downloads.DownloadRequest request, CancellationToken ct) =>
+            files.GetAsync(request, null, ct);
+
+        public void Release(YakUI.Core.Downloads.DownloadRecord file) => files.Release(file);
+    }
+
+    /// <summary>Файлы для установки (FR-37c): загрузки пользователя и временная папка cache\yak.</summary>
+    private sealed class OwnedInstallFiles(YakUI.Core.Downloads.InstallFiles files, params IDisposable[] owned) : IDisposable
+    {
+        public YakUI.Core.Downloads.InstallFiles Files => files;
+
+        public void Dispose()
+        {
+            foreach (var o in owned)
+                o.Dispose();
+        }
+    }
+
+    private static OwnedInstallFiles InstallFilesFor(Composition app, FileLog log, OperationJournal journal)
+    {
+        var downloads = new YakUI.Core.Downloads.Downloader(app.Settings.ResolveDownloadsDirectory(app.Platform.Paths.DataDirectory),
+            new YakUI.Core.Downloads.DownloadRegistry(app.Database), ServerHandler, log, journal: journal);
+        var cache = new YakUI.Core.Downloads.Downloader(Path.Combine(app.Platform.Paths.DataDirectory, "cache", "yak"), registry: null, ServerHandler, log, journal: journal);
+        return new OwnedInstallFiles(new YakUI.Core.Downloads.InstallFiles(downloads, cache, log), downloads, cache);
     }
 
     /// <summary>Жизненный цикл пакетов для CLI (этап 4) поверх <see cref="Composition"/>.</summary>
@@ -562,20 +595,36 @@ public static class Program
     {
         var log = new FileLog(Path.Combine(app.Platform.Paths.DataDirectory, "logs"), FileLog.ParseLevel(app.Settings.LogLevel));
         var journal = new OperationJournal(app.Database);
-        var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(app.Settings.ApiBaseUrl!) });
+        var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(app.Settings.ApiBaseUrl!) }, ServerHandler);
         var catalog = new YakUI.Core.Catalog.CatalogService(api, app.Database, TimeSpan.FromMinutes(app.Settings.CatalogIndexTtlMinutes));
-        var downloader = new YakUI.Core.Downloads.Downloader(app.Settings.ResolveDownloadsDirectory(app.Platform.Paths.DataDirectory),
-            new YakUI.Core.Downloads.DownloadRegistry(app.Database), log: log, journal: journal);
+        var files = InstallFilesFor(app, log, journal);
         var scanner = new ProfileScanner(app.Platform.FileSystem);
         var registry = new YakUI.Core.Install.InstallRegistry(app.Database);
         var installer = new YakUI.Core.Install.StandardInstaller(app.Library, new YakCli(app.Platform.Processes, journal), scanner, registry, app.Platform.RhinoProcesses, journal, log);
         var pending = new YakUI.Core.Install.PendingRemovals(app.Database, app.Platform.RhinoProcesses, journal);
         foreach (var removed in pending.Process())
             Console.WriteLine($"Отложенное удаление выполнено: {removed}");
+        var unattended = UnattendedFor(app, journal);
         var changer = new YakUI.Core.Install.VersionChanger(installer, scanner, registry, app.Platform.RhinoProcesses, journal, log, pending);
-        var lifecycle = new YakUI.Core.Install.PackageLifecycle(new CliPackageFiles(catalog, downloader), changer, scanner, new YakUI.Core.Install.PinRegistry(app.Database), journal);
-        return (lifecycle, new Disposables(api, downloader));
+        var lifecycle = new YakUI.Core.Install.PackageLifecycle(new CliPackageFiles(catalog, files.Files), changer, scanner, new YakUI.Core.Install.PinRegistry(app.Database), journal)
+        {
+            BeforeChange = r =>
+            {
+                if (unattended.ConflictFor(r.Target, r.PackageName, r.YakFile) is { } conflict)
+                    throw new YakUI.Core.Install.InstallFailedException(conflict);
+            },
+            AfterChange = (t, r) => scanner.Scan(t.UserPackagesDirectory).FirstOrDefault(p => p.Name.Equals(r.Name, StringComparison.OrdinalIgnoreCase)) is { ActiveVersion: { } active } p
+                ? unattended.TurnOffGrasshopper2(t, p.Name, active, Path.Combine(p.Directory, active)) : [],
+        };
+        return (lifecycle, new Disposables(api, files));
     }
+
+    /// <summary>0.4.20 (FR-57f, FR-57g): консоль вопросов не задаёт — при конфликте не ставит, часть Grasshopper 2 отключает.</summary>
+    private static YakUI.Core.Install.UnattendedInstall UnattendedFor(Composition app, OperationJournal journal) =>
+        new(new YakUI.Core.Install.InstallRegistry(app.Database),
+            new YakUI.Core.Install.Gh2PluginList(YakUI.Core.Install.Gh2PluginList.DefaultPath(app.Platform.Paths.GrasshopperLibraries), Path.Combine(app.Platform.Paths.DataDirectory, "backups")),
+            () => app.Targets.Any(t => app.Platform.RhinoProcesses.FindRunning(t.InstallPath).Count > 0),
+            Path.Combine(app.Platform.Paths.DataDirectory, "cache", "import"), journal);
 
     private sealed class Disposables(params IDisposable[] items) : IDisposable
     {
@@ -724,18 +773,49 @@ public static class Program
     private static async Task<int> ImportAsync(string[] args, CancellationToken ct)
     {
         string? root = null;
+        string? nameOverride = null;
+        string? versionOverride = null;
+        string? targetsList = null;
         var unpack = false;
-        var (positional, major, _) = ParseTargetArgs(args.Where((a, i) => !(a == "--root" || (i > 0 && args[i - 1] == "--root")) && a is not ("--unpack" or "--plan")).ToArray());
+        var asPackage = false;
+        var libraries = false;
+        var force = false;
+        string[] valued = ["--root", "--name", "--version", "--targets"];
+        var (positional, major, _) = ParseTargetArgs(args.Where((a, i) => !(valued.Contains(a) || (i > 0 && valued.Contains(args[i - 1])))
+                                                                          && a is not ("--unpack" or "--plan" or "--as-package" or "--libraries" or "--force")).ToArray());
         for (var i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--root" && i + 1 < args.Length)
-                root = args[i + 1];
-            if (args[i] == "--unpack")
-                unpack = true;
+            switch (args[i])
+            {
+                case "--root" when i + 1 < args.Length:
+                    root = args[i + 1];
+                    break;
+                case "--name" when i + 1 < args.Length:
+                    nameOverride = args[i + 1];
+                    break;
+                case "--version" when i + 1 < args.Length:
+                    versionOverride = args[i + 1];
+                    break;
+                case "--targets" when i + 1 < args.Length:
+                    targetsList = args[i + 1];
+                    break;
+                case "--unpack":
+                    unpack = true;
+                    break;
+                case "--as-package":
+                    asPackage = true;
+                    break;
+                case "--libraries":
+                    libraries = true;
+                    break;
+                case "--force":
+                    force = true;
+                    break;
+            }
         }
 
         if (positional.Count != 1 || major is null)
-            return Usage("Ожидается: import <файл> --target <major> [--root <папка> [--unpack]]");
+            return Usage("Ожидается: import <файл> --target <major> [--root <папка> [--unpack] | --libraries | --as-package [--targets 7,8] [--name N] [--version V]] [--force]");
         using var app = await Composition.CreateAsync(ct);
         if (TargetOrError(app, major.Value) is not { } target)
             return ExitError;
@@ -764,15 +844,26 @@ public static class Program
         }
 
         var journal = new OperationJournal(app.Database);
+        if (asPackage || libraries)
+            return await ImportThirdPartyAsync(app, journal, plan, file, target, asPackage, nameOverride, versionOverride, targetsList, force, ct);
         if (root is null)
         {
             if (!plan.StandardAllowed)
                 return Usage("В стандартный профиль импортируется только .yak; для остальных форматов укажите --root <папка> (13a).");
+            var unattended = UnattendedFor(app, journal);
+            if (unattended.ConflictFor(target, plan.Name, file) is { } conflict)
+            {
+                Console.Error.WriteLine(conflict);
+                return ExitError;
+            }
+
             var log = new FileLog(Path.Combine(app.Platform.Paths.DataDirectory, "logs"), FileLog.ParseLevel(app.Settings.LogLevel));
             var installer = new YakUI.Core.Install.StandardInstaller(app.Library, new YakCli(app.Platform.Processes, journal),
                 new ProfileScanner(app.Platform.FileSystem), new YakUI.Core.Install.InstallRegistry(app.Database), app.Platform.RhinoProcesses, journal, log);
             var r = await installer.InstallAsync(new YakUI.Core.Install.InstallRequest(target, plan.Name, plan.Version, file, YakUI.Core.Compat.DistributionTag.Parse(null)), ct);
             Console.WriteLine($"Установлено: {r.Name} {r.Version} → {r.VersionDirectory} ({r.Method})");
+            foreach (var w in r.Warnings.Concat(unattended.TurnOffGrasshopper2(target, r.Name, r.Version, r.VersionDirectory)))
+                Console.WriteLine($"Внимание: {w}");
             return ExitOk;
         }
 
@@ -783,6 +874,142 @@ public static class Program
             YakFile: plan.Kind == YakUI.Core.Install.ImportKind.Yak ? file : null, PreparedDirectory: prepared, Source: plan.Source, SourceFile: file));
         PrintCustom(cr);
         return ExitOk;
+    }
+
+    /// <summary>
+    /// Сторонний плагин (FR-101a, FR-101b): <c>--as-package</c> — пакет раскладывается без yak (код плагина не выполняется) в packages
+    /// отмеченных версий Rhino; <c>--libraries</c> — Grasshopper Libraries. ОВ-20: тот же .gha уже стоит — без
+    /// <c>--force</c> не ставится.
+    /// </summary>
+    private static async Task<int> ImportThirdPartyAsync(Composition app, OperationJournal journal, YakUI.Core.Install.ImportPlan plan, string file,
+        RhinoTarget target, bool asPackage, string? nameOverride, string? versionOverride, string? targetsList, bool force, CancellationToken ct)
+    {
+        var registry = new YakUI.Core.Install.InstallRegistry(app.Database);
+        var scanner = new ProfileScanner(app.Platform.FileSystem);
+        var cli = new YakCli(app.Platform.Processes, journal);
+        var isYak = plan.Kind == YakUI.Core.Install.ImportKind.Yak;
+        var libraries = !asPackage;
+
+        string? prepared = null;
+        try
+        {
+            string? pluginFolder = null;
+            if (!isYak)
+            {
+                prepared = YakUI.Core.Install.FileImport.Prepare(plan, Path.Combine(app.Platform.Paths.DataDirectory, "cache", "import"));
+                pluginFolder = YakUI.Core.Install.ThirdPartyPlugin.PluginFolder(prepared);
+            }
+
+            var ghaNames = pluginFolder is null ? [] : YakUI.Core.Install.ThirdPartyPlugin.GhaFiles(pluginFolder).Select(Path.GetFileName).OfType<string>().ToList();
+            List<RhinoTarget> targets = [target];
+            if (asPackage && targetsList is not null)
+            {
+                targets = [];
+                foreach (var m in targetsList.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (!int.TryParse(m, NumberStyles.None, CultureInfo.InvariantCulture, out var mm) || TargetOrError(app, mm) is not { } t)
+                        return ExitError;
+                    targets.Add(t);
+                }
+            }
+
+            // FR-57g: те же компоненты у ручного плагина — не ставить, --force здесь не действует.
+            var unattended = UnattendedFor(app, journal);
+            if (asPackage)
+            {
+                var conflicts = targets.Select(t => unattended.ConflictFor(t, plan.Name, isYak ? file : prepared!)).OfType<string>().ToList();
+                if (conflicts.Count > 0)
+                {
+                    conflicts.ForEach(Console.Error.WriteLine);
+                    return ExitError;
+                }
+            }
+
+            // ОВ-20: тот же .gha уже стоит в цели.
+            var already = targets.SelectMany(t => YakUI.Core.Install.ThirdPartyPlugin.FindSameGha(ghaNames, t, scanner, registry).Select(l => (t, l))).ToList();
+            foreach (var (t, l) in already)
+                Console.WriteLine($"Уже стоит (ОВ-20): {l.Package} {l.Version} — {l.Mode}, Rhino {t.Major}: {l.Path} ({l.GhaFile})");
+            if (already.Count > 0 && !force)
+            {
+                Console.Error.WriteLine("Тот же .gha уже установлен. Повторите с --force, чтобы всё равно установить.");
+                return ExitError;
+            }
+
+            if (libraries)
+            {
+                var name = pluginFolder is null ? plan.Name : YakUI.Core.Install.ThirdPartyPlugin.NameFromFiles(pluginFolder, plan.Name);
+                var folder = prepared;
+                prepared = null; // папку забирает установщик
+                var cr = CustomInstallerFor(app, journal).Install(new YakUI.Core.Install.CustomInstallRequest(target, target.GrasshopperLibrariesDirectory, name, plan.Version,
+                    YakUI.Core.Install.InstallMode.GhLibraries, YakFile: isYak ? file : null, PreparedDirectory: folder, Source: plan.Source, SourceFile: file));
+                PrintCustom(cr);
+                return ExitOk;
+            }
+
+            YakUI.Core.Install.PluginPassport passport;
+            YakUI.Core.Compat.DistributionTag tag;
+            if (isYak)
+            {
+                passport = new YakUI.Core.Install.PluginPassport(plan.Name, plan.Version, YakUI.Core.Install.PluginVersionSource.Grasshopper, null, [], null);
+                tag = YakUI.Core.Install.ThirdPartyPackageInstaller.TagOfYakFile(file);
+            }
+            else
+            {
+                // FR-101b: паспорт — только чтением файлов, код плагина не выполняется.
+                passport = YakUI.Core.Install.ThirdPartyPlugin.PassportOf(plan, prepared!, DateTime.Today, app.Platform.FileSystem.GetFileVersion);
+                tag = YakUI.Core.Install.ThirdPartyPackageInstaller.PredictTag(prepared!);
+                // FR-101b: тот же .gha стоит пакетом под другим именем — то же имя (новая версия того же пакета).
+                if (app.Targets.SelectMany(t => YakUI.Core.Install.ThirdPartyPlugin.FindSameGha(ghaNames, t, scanner, registry))
+                        .FirstOrDefault(l => l.Mode == YakUI.Core.Install.InstallMode.Standard) is { } same)
+                {
+                    if (!same.Package.Equals(passport.Name, StringComparison.OrdinalIgnoreCase))
+                        Console.WriteLine($"Тот же {same.GhaFile} уже стоит пакетом {same.Package} — имя «{passport.Name}» заменено на «{same.Package}».");
+                    // Пустые поля — из установленной версии того же пакета; найденные не затираются (FR-101b).
+                    passport = YakUI.Core.Install.ThirdPartyPlugin.FillFrom(passport with { Name = same.Package }, YakUI.Core.Install.ThirdPartyPlugin.ReadManifest(same.Path));
+                }
+            }
+
+            if (nameOverride is not null)
+                passport = passport with { Name = nameOverride };
+            if (versionOverride is not null)
+                passport = passport with { Version = versionOverride };
+            Console.WriteLine($"Паспорт: {passport.Name} {passport.Version} (версия: {passport.VersionSource}{(passport.FileVersionHint is { } fv ? $"; версия файла {fv} — подсказка" : "")}); метка: {tag.Original}");
+            if (passport.Description is { } d)
+                Console.WriteLine($"Описание: {d}");
+
+            var packages = new YakUI.Core.Install.ThirdPartyPackageInstaller(
+                new YakUI.Core.Install.StandardInstaller(app.Library, cli, scanner, registry, app.Platform.RhinoProcesses, journal,
+                    new FileLog(Path.Combine(app.Platform.Paths.DataDirectory, "logs"), FileLog.ParseLevel(app.Settings.LogLevel))),
+                registry, app.Platform.MarkOfTheWeb, journal)
+            {
+                IsRunning = t => app.Platform.RhinoProcesses.FindRunning(t.InstallPath).Count > 0,
+            };
+            var usable = new List<RhinoTarget>();
+            foreach (var t in targets)
+            {
+                if (packages.ProblemFor(t, tag) is { } problem)
+                    Console.WriteLine($"Rhino {t.Major}: пропущено — {problem}");
+                else
+                    usable.Add(t);
+            }
+
+            var results = await packages.InstallAsync(prepared, isYak ? file : null, passport, usable, plan.Source, file, ct);
+            foreach (var r in results)
+            {
+                Console.WriteLine(r.Result is { } ir
+                    ? $"Rhino {r.Target.Major}: {ir.Name} {ir.Version} → {ir.VersionDirectory} ({ir.Method}{(ir.PendingRestart ? ", ожидает перезапуска" : "")})"
+                    : $"Rhino {r.Target.Major}: не установлено — {r.Error}");
+                foreach (var w in r.Result is { } done ? unattended.TurnOffGrasshopper2(r.Target, done.Name, done.Version, done.VersionDirectory) : [])
+                    Console.WriteLine($"Внимание: {w}");
+            }
+
+            return results.Count > 0 && results.All(r => r.Result is not null) ? ExitOk : ExitError;
+        }
+        finally
+        {
+            if (prepared is not null && Directory.Exists(prepared))
+                Directory.Delete(prepared, recursive: true);
+        }
     }
 
     /// <summary>Удаление по пользовательскому пути по реестру (FR-46): <c>uninstall &lt;пакет&gt; --target N --root папка</c>.</summary>
@@ -857,10 +1084,10 @@ public static class Program
         else if (args.Length != 0)
             return Usage("Ожидается: icons [--limit N] [--recheck] | icons --diagnose N");
 
-        var platform = new WindowsPlatform();
+        var platform = CreatePlatform();
         var settings = new SettingsStore(platform.Paths.ConfigDirectory).Load();
         using var db = OpenDatabase(platform.Paths);
-        using var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(settings.ApiBaseUrl!) });
+        using var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(settings.ApiBaseUrl!) }, ServerHandler);
         var snapshot = new YakUI.Core.Catalog.CatalogService(api, db, TimeSpan.FromMinutes(settings.CatalogIndexTtlMinutes)).LoadSnapshot();
         var log = new FileLog(Path.Combine(platform.Paths.DataDirectory, "logs"), FileLog.ParseLevel(settings.LogLevel));
         using var service = new YakUI.Core.Icons.IconService(Path.Combine(platform.Paths.DataDirectory, "icons"), Path.Combine(platform.Paths.DataDirectory, "downloads"), log: log, journal: new OperationJournal(db), scaler: platform.Images)
@@ -896,10 +1123,10 @@ public static class Program
     /// </summary>
     private static async Task<int> DiagnoseIconsAsync(int count, string[] _, CancellationToken ct)
     {
-        var platform = new WindowsPlatform();
+        var platform = CreatePlatform();
         var settings = new SettingsStore(platform.Paths.ConfigDirectory).Load();
         using var db = OpenDatabase(platform.Paths);
-        using var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(settings.ApiBaseUrl!) });
+        using var api = new YakUI.Core.Api.YakApiClient(new YakUI.Core.Api.YakApiOptions { BaseUri = new Uri(settings.ApiBaseUrl!) }, ServerHandler);
         var catalog = new YakUI.Core.Catalog.CatalogService(api, db, TimeSpan.FromMinutes(settings.CatalogIndexTtlMinutes));
         using var inspections = new YakUI.Core.Archive.YakInspectionService(db);
         using var icons = new YakUI.Core.Icons.IconService(Path.Combine(platform.Paths.DataDirectory, "icons"));
@@ -953,7 +1180,7 @@ public static class Program
         var sw = System.Diagnostics.Stopwatch.StartNew();
         if (target.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            var platform = new WindowsPlatform();
+            var platform = CreatePlatform();
             using var db = OpenDatabase(platform.Paths);
             using var svc = new YakUI.Core.Archive.YakInspectionService(db);
             var cached = svc.GetCached(target) is not null;
@@ -999,6 +1226,9 @@ public static class Program
         });
         if (db.QuarantinedPath is not null)
             Console.Error.WriteLine($"Внимание: база повреждена ({db.QuarantineReason}); отложена в {db.QuarantinedPath}, создана новая.");
+        var restored = DurableState.Attach(db, paths.DataDirectory);
+        if (restored.Count > 0)
+            Console.Error.WriteLine($"Из копии вне базы восстановлено: {string.Join(", ", restored.Select(r => $"{r.Key} — {r.Value}"))}.");
         return db;
     }
 
@@ -1093,8 +1323,8 @@ public static class Program
               list [--target <major>]  установленные пакеты по целям: профиль пользователя, профиль «для всех»
                                        (только чтение) и yak list yak-а цели с расхождениями (FR-55)
               catalog [--rebuild]      построить / обновить кэш каталога (FR-20); --rebuild — с нуля
-              download <пакет> [версия] [--all] [--target <major>]
-                                       скачать .yak в папку загрузок (FR-36, FR-37); --all — все дистрибутивы версии
+              download <пакет> [версия] [--target <major>]
+                                       скачать .yak в папку загрузок (FR-36, FR-37): дистрибутив для этой версии Rhino
               install <пакет> [версия] --target <major> [--builtin]
                                        скачать (или взять из загрузок) лучший дистрибутив и установить в профиль
                                        текущего пользователя: yak цели, при отказе — встроенный установщик (AD-03, FR-50);
@@ -1112,6 +1342,9 @@ public static class Program
                                        пользовательский путь: <папка>\<имя>\<версия>, Grasshopper — .ghlink на подпапку
                                        среды цели (FR-42, FR-43); --unpack — только распаковать (FR-45)
               import <файл> --target <major> [--root <папка> [--unpack]]
+              import <файл> --target <major> --libraries [--force]          в Grasshopper Libraries (FR-101a)
+              import <файл> --target <major> --as-package [--targets 7,8] [--name N] [--version V] [--force]
+                                       сторонний плагин как пакет — в packages отмеченных версий Rhino (FR-101b)
                                        импорт .yak / .zip / .gha / .ghuser / .rhp / .rhi (FR-101…FR-103)
               uninstall <пакет> --target <major> --root <папка>
                                        удалить установку по пользовательскому пути по реестру YakUI (FR-46)
@@ -1120,8 +1353,11 @@ public static class Program
                                        yak цели, без yak — только поставленное встроенным установщиком YakUI
               icons [--limit N] [--recheck]  загрузить иконки каталога в кэш (FR-34); --recheck — перепроверить заглушки
               icons --diagnose N       N случайных пакетов без иконки: поле icon, icon_url версий, картинки в архиве
-              search [--target 8|7.14] [--query текст] [--all] [--prerelease] [--platform win|mac|all] [--sort name|downloads|month|updated|created] [--names]
+              search [--target 8|7.14] [--query текст] [--all] [--prerelease] [--platform win|mac|all] [--sort name|created|updated|favorites] [--names]
                                        каталог с фильтрами экрана «Каталог» (FR-22…FR-27); без --target — любая версия
+
+            Вопросов консоль не задаёт: если компоненты пакета уже есть в плагине, поставленном вручную, пакет не ставится
+            (FR-57g); часть пакета для Grasshopper 2 отключается — .rhp.off (FR-57f). И то и другое настраивается в окне YakUI.
 
             Коды возврата: 0 — успех, 1 — ошибка, 2 — неверные аргументы.
             """);
@@ -1151,7 +1387,7 @@ public static class Program
 
         public static async Task<Composition> CreateAsync(CancellationToken ct)
         {
-            var platform = new WindowsPlatform();
+            var platform = CreatePlatform();
             var settings = new SettingsStore(platform.Paths.ConfigDirectory).Load();
             var db = OpenDatabase(platform.Paths);
             try

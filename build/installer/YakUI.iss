@@ -42,6 +42,8 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=YakUI
 UninstallDisplayIcon={app}\YakUI.exe
+SetupIconFile=..\..\src\YakUI.App\Assets\YakUI.ico
+WizardSmallImageFile=..\..\src\YakUI.App\Assets\YakUI-head.png
 ; Запущенный YakUI закрывается через Restart Manager перед заменой файлов.
 CloseApplications=yes
 RestartApplications=no

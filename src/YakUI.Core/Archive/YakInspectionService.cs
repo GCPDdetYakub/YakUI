@@ -27,7 +27,7 @@ public sealed class YakInspectionService : IDisposable
         _log = log;
         _time = time ?? TimeProvider.System;
         _http = handler is null
-            ? new HttpClient(Net.SwitchableProxy.CreateHandler())
+            ? new HttpClient(new SocketsHttpHandler())
             : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(60);
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("YakUI", AppInfo.Version));
@@ -42,7 +42,7 @@ public sealed class YakInspectionService : IDisposable
         cmd.CommandText = "SELECT json FROM yak_inspections WHERE url = $u;";
         cmd.Parameters.AddWithValue("$u", url);
         // Результат старого формата (без .ghuser/.gh, FR-31) — промах кэша: архив перечитывается частично.
-        return cmd.ExecuteScalar() is string s && JsonSerializer.Deserialize<YakInspection>(s, Json) is { } i && i.FormatVersion >= YakInspector.FormatVersion
+        return cmd.ExecuteScalar() is string s && JsonSerializer.Deserialize<YakInspection>(s, Json) is { } i && YakInspector.IsCurrent(i)
             ? i
             : null;
     });
@@ -64,7 +64,42 @@ public sealed class YakInspectionService : IDisposable
         return inspection;
     }
 
-    internal void Store(string url, YakInspection inspection) => _db.WithConnection(c =>
+    private readonly object _buildsLock = new();
+    private Dictionary<string, IReadOnlyList<AssemblyBuild>>? _builds;
+
+    /// <summary>
+    /// FR-32a: сборки уже прочитанного файла — из памяти (кэш читается один раз): каталог спрашивает о каждом пакете.
+    /// null — файл не читался.
+    /// </summary>
+    public IReadOnlyList<AssemblyBuild>? AssembliesOf(string url)
+    {
+        lock (_buildsLock)
+            return (_builds ??= LoadBuilds()).GetValueOrDefault(url);
+    }
+
+    private Dictionary<string, IReadOnlyList<AssemblyBuild>> LoadBuilds() => _db.WithConnection(c =>
+    {
+        var result = new Dictionary<string, IReadOnlyList<AssemblyBuild>>(StringComparer.Ordinal);
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT url, json FROM yak_inspections;";
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (JsonSerializer.Deserialize<YakInspection>(r.GetString(1), Json) is { } i && YakInspector.IsCurrent(i))
+                result[r.GetString(0)] = i.Assemblies;
+        }
+
+        return result;
+    });
+
+    internal void Store(string url, YakInspection inspection)
+    {
+        Save(url, inspection);
+        lock (_buildsLock)
+            (_builds ??= LoadBuilds())[url] = inspection.Assemblies;
+    }
+
+    private void Save(string url, YakInspection inspection) => _db.WithConnection(c =>
     {
         using var cmd = c.CreateCommand();
         cmd.CommandText = "INSERT OR REPLACE INTO yak_inspections (url, filename, inspected_at, json) VALUES ($u, $f, $t, $j);";

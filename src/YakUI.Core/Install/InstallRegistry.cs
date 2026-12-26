@@ -23,6 +23,9 @@ public enum InstallMode
 
     /// <summary>«Только распаковать», без регистрации (FR-45).</summary>
     Unpack,
+
+    /// <summary>Архив без .yak — плоско в <c>%APPDATA%\Grasshopper\Libraries\&lt;Имя&gt;\</c> (FR-101a).</summary>
+    GhLibraries,
 }
 
 /// <summary>Откуда пакет (FR-102).</summary>
@@ -35,6 +38,15 @@ public enum InstallSource
 
     /// <summary>Импорт файла, скачанного с Food4Rhino (по Mark-of-the-Web).</summary>
     Food4Rhino,
+
+    /// <summary>Пакет «собран из архива» (FR-101b): из стороннего плагина.</summary>
+    Built,
+
+    /// <summary>
+    /// <c>.yak</c> пакета каталога, распознанный без сети только по имени и версии (FR-101c): «не проверено с сервером»,
+    /// проверка размера — при следующем запуске с сетью.
+    /// </summary>
+    CatalogUnverified,
 }
 
 /// <summary>Запись реестра установок YakUI (FR-46): что и куда поставил YakUI.</summary>
@@ -72,6 +84,37 @@ public sealed class InstallRegistry
 
     public InstallRegistry(YakUiDatabase db) => _db = db;
 
+    /// <summary>0.4.19 (FR-57f): строки списка плагинов Grasshopper 2, добавленные YakUI.</summary>
+    public IReadOnlyList<Gh2Line> Gh2Lines() => _db.WithConnection(c =>
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT path, target_key, package, written FROM gh2_lines ORDER BY path;";
+        using var r = cmd.ExecuteReader();
+        var result = new List<Gh2Line>();
+        while (r.Read())
+            result.Add(new Gh2Line(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt64(3) != 0));
+        return result;
+    });
+
+    public void SetGh2Line(Gh2Line line) => _db.WithConnection(c =>
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT INTO gh2_lines (path, target_key, package, written) VALUES ($p, $t, $n, $w) ON CONFLICT(path) DO UPDATE SET target_key = $t, package = $n, written = $w;";
+        cmd.Parameters.AddWithValue("$p", line.Path);
+        cmd.Parameters.AddWithValue("$t", line.TargetKey);
+        cmd.Parameters.AddWithValue("$n", line.Package);
+        cmd.Parameters.AddWithValue("$w", line.Written ? 1 : 0);
+        return cmd.ExecuteNonQuery();
+    });
+
+    public void RemoveGh2Line(string path) => _db.WithConnection(c =>
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "DELETE FROM gh2_lines WHERE path = $p;";
+        cmd.Parameters.AddWithValue("$p", path);
+        return cmd.ExecuteNonQuery();
+    });
+
     public InstallRecord Add(InstallRecord r) => _db.WithConnection(c =>
     {
         using var cmd = c.CreateCommand();
@@ -94,7 +137,9 @@ public sealed class InstallRegistry
         cmd.Parameters.AddWithValue("$links", r.Links.Count == 0 ? DBNull.Value : System.Text.Json.JsonSerializer.Serialize(r.Links));
         cmd.Parameters.AddWithValue("$src", r.Source.ToString());
         cmd.Parameters.AddWithValue("$sf", (object?)r.SourceFile ?? DBNull.Value);
-        return r with { Id = Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) };
+        var id = Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        _db.Changed("installs"); // копия вне базы (DurableState)
+        return r with { Id = id };
     });
 
     public InstallRecord? Find(string targetKey, string name, string version) => _db.WithConnection(c =>
@@ -156,5 +201,6 @@ public sealed class InstallRegistry
         cmd.CommandText = "DELETE FROM installs WHERE id = $id;";
         cmd.Parameters.AddWithValue("$id", id);
         cmd.ExecuteNonQuery();
+        _db.Changed("installs"); // копия вне базы (DurableState)
     });
 }

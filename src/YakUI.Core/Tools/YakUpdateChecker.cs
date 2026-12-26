@@ -40,7 +40,7 @@ public sealed partial class YakUpdateChecker : IDisposable
 
     public YakUpdateChecker(HttpMessageHandler? handler = null, OperationJournal? journal = null, TimeProvider? time = null)
     {
-        _http = handler is null ? new HttpClient(Net.SwitchableProxy.CreateHandler()) : new HttpClient(handler, disposeHandler: false);
+        _http = handler is null ? new HttpClient(new SocketsHttpHandler()) : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(20);
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("YakUI", AppInfo.Version));
         _journal = journal;

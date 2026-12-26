@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using YakUI.App.Resources;
 using YakUI.App.Services;
-using YakUI.Core.Net;
+using YakUI.Core.Platform;
 using YakUI.Core.Settings;
 using YakUI.Core.Targets;
 using YakUI.Core.Tools;
@@ -16,6 +16,9 @@ public interface ISettingsBackend
 {
     AppSettings Settings { get; }
 
+    /// <summary>FR-14b: Rhino запрещает yak выход в интернет; null — запрета нет.</summary>
+    string? YakInternetProblem => null;
+
     void Save();
 
     IReadOnlyList<RhinoTarget> Targets { get; }
@@ -26,6 +29,9 @@ public interface ISettingsBackend
 
     /// <summary>Перепроверить yak-инструменты (FR-13) фоновой операцией.</summary>
     Task RefreshYakAsync();
+
+    /// <summary>Удалить скачанную YakUI сборку yak (FR-13); текст ошибки или null.</summary>
+    string? DeleteDownloadedYak(YakTool tool) => null;
 
     /// <summary>Применить тему сразу, без перезапуска (FR-83).</summary>
     void ApplyTheme(AppTheme theme);
@@ -41,8 +47,26 @@ public interface ISettingsBackend
 
     bool OpenFolder(string path);
 
-    /// <summary>Применить прокси ко всем запросам YakUI и yak без перезапуска (FR-95, FR-95a).</summary>
-    void ApplyProxy(ProxySettings proxy);
+    /// <summary>Сведения о запуске для «О программе» (FR-80b); null — в тестах без платформы.</summary>
+    AppEnvironment? Environment => null;
+
+    /// <summary>Найденные Rhino кратко («Rhino 8.35 · .NET 8») — для «Скопировать».</summary>
+    /// <summary>Полный отчёт об окружении (FR-06), как <c>YakUI.Cli env</c>.</summary>
+    string EnvironmentReport() => "";
+
+    /// <summary>«Сохранить отчёт…»: выбрать файл и записать текст; путь или null — отменено.</summary>
+    Task<string?> SaveTextFileAsync(string title, string suggestedName, string text) => Task.FromResult<string?>(null);
+
+    Task CopyToClipboardAsync(string text) => Task.CompletedTask;
+
+    /// <summary>Размер папки загрузок целиком (FR-37c).</summary>
+    long DownloadsFolderSize() => 0;
+
+    /// <summary>Размер временной папки установки <c>cache\yak</c> (FR-37c).</summary>
+    long InstallCacheSize() => 0;
+
+    /// <summary>«Очистить загрузки»: число удалённых файлов.</summary>
+    int CleanDownloads() => 0;
 
     /// <summary>Поиск новых сборок yak (FR-12, 6.2).</summary>
     Task<YakUI.Core.Tools.YakCheckResult> CheckYakUpdatesAsync();
@@ -58,14 +82,7 @@ public interface ISettingsBackend
 
     /// <summary>Можно ли писать в папку (FR-41); текст ошибки или null.</summary>
     string? CheckWritable(string path);
-
-    /// <summary>«Проверить соединение» через проверяемый режим (FR-95b).</summary>
-    Task<ConnectionReport> CheckConnectionAsync(ProxySettings proxy);
 }
-
-public sealed record ProxyModeOption(ProxyMode Mode, string Title);
-
-public sealed record ProxyKindOption(ProxyKind Kind, string Title);
 
 public sealed record ThemeOption(AppTheme Theme, string Title);
 
@@ -84,6 +101,9 @@ public sealed partial class CustomRootRowViewModel : ObservableObject
     }
 
     public string Path { get; }
+
+    /// <summary>«→ раскрытый путь» (FR-41a).</summary>
+    public string? PathHint => YakUI.Core.Settings.PathExpander.Hint(Path);
 
     [ObservableProperty]
     private string _name;
@@ -213,18 +233,6 @@ public sealed partial class SettingsViewModel : ScreenViewModel
         UpdateDownloads();
         RebuildYak();
         Roots = new ObservableCollection<CustomRootRowViewModel>((backend.Settings.CustomRoots ?? []).Select(r => new CustomRootRowViewModel(r, SaveRoots)));
-
-        ProxyModes =
-        [
-            new(ProxyMode.System, Strings.Net_ModeSystem),
-            new(ProxyMode.None, Strings.Net_ModeNone),
-            new(ProxyMode.Manual, Strings.Net_ModeManual),
-        ];
-        ProxyKinds = [new(ProxyKind.Http, "HTTP"), new(ProxyKind.Socks5, "SOCKS5")];
-        var proxy = backend.Settings.Proxy ?? new ProxySettings();
-        _selectedProxyMode = ProxyModes.First(m => m.Mode == proxy.Mode);
-        _selectedProxyKind = ProxyKinds.First(k => k.Kind == proxy.Kind);
-        _proxyAddress = string.IsNullOrWhiteSpace(proxy.Host) ? "" : string.Create(CultureInfo.InvariantCulture, $"{proxy.Host}:{proxy.Port}");
     }
 
     // ---- Пользовательские папки (FR-41) ----
@@ -237,6 +245,20 @@ public sealed partial class SettingsViewModel : ScreenViewModel
 
     [ObservableProperty]
     private string? _rootsMessage;
+
+    /// <summary>FR-36c: «Показывать содержимое архива автоматически».</summary>
+    public bool AutoInspectArchive
+    {
+        get => _backend.Settings.AutoInspectArchive;
+        set
+        {
+            if (_backend.Settings.AutoInspectArchive == value)
+                return;
+            _backend.Settings.AutoInspectArchive = value;
+            _backend.Save();
+            OnPropertyChanged();
+        }
+    }
 
     private void SaveRoots()
     {
@@ -265,6 +287,42 @@ public sealed partial class SettingsViewModel : ScreenViewModel
         RootsMessage = string.Format(CultureInfo.CurrentCulture, Strings.Set_RootAdded, path);
     }
 
+    /// <summary>Поле «папка по пути» (FR-41a): относительный путь, переменные окружения.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RootInputHint))]
+    private string _rootInput = "";
+
+    public string? RootInputHint => YakUI.Core.Settings.PathExpander.Hint(RootInput);
+
+    /// <summary>Добавить папку, как введена: сохраняется текст, проверяется раскрытый путь.</summary>
+    [RelayCommand]
+    private void AddRootPath()
+    {
+        var typed = RootInput.Trim();
+        var (full, error) = YakUI.Core.Settings.PathExpander.ExistingDirectory(typed);
+        if (error is not null)
+        {
+            RootsMessage = error;
+            return;
+        }
+
+        if (_backend.CheckWritable(full!) is { } notWritable)
+        {
+            RootsMessage = string.Format(CultureInfo.CurrentCulture, Strings.Set_RootNotWritable, notWritable);
+            return;
+        }
+
+        if (Roots.All(r => !InstallOptionsViewModel.SamePath(r.Path, typed)))
+        {
+            var name = System.IO.Path.GetFileName(full!.TrimEnd('\\'));
+            Roots.Add(new CustomRootRowViewModel(new CustomRoot(name.Length == 0 ? full : name, typed), SaveRoots));
+            SaveRoots();
+        }
+
+        RootInput = "";
+        RootsMessage = string.Format(CultureInfo.CurrentCulture, Strings.Set_RootAdded, full);
+    }
+
     private bool CanRemoveRoot() => SelectedRootRow is not null;
 
     /// <summary>Убрать из списка; файлы и установки не трогаются.</summary>
@@ -275,104 +333,6 @@ public sealed partial class SettingsViewModel : ScreenViewModel
         {
             Roots.Remove(row);
             SaveRoots();
-        }
-    }
-
-    // ---- Сеть: прокси (FR-95…FR-95b) ----
-
-    public IReadOnlyList<ProxyModeOption> ProxyModes { get; }
-
-    public IReadOnlyList<ProxyKindOption> ProxyKinds { get; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsManualProxy))]
-    private ProxyModeOption _selectedProxyMode;
-
-    [ObservableProperty]
-    private ProxyKindOption _selectedProxyKind;
-
-    /// <summary>«host:port» или «socks5://host:port».</summary>
-    [ObservableProperty]
-    private string _proxyAddress;
-
-    [ObservableProperty]
-    private string? _proxyMessage;
-
-    [ObservableProperty]
-    private string? _connectionText;
-
-    [ObservableProperty]
-    private bool _connectionOk;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CheckConnectionCommand))]
-    private bool _isCheckingConnection;
-
-    public bool IsManualProxy => SelectedProxyMode.Mode == ProxyMode.Manual;
-
-    /// <summary>Настройки из полей ввода; null и текст ошибки — ввод неверен.</summary>
-    internal (ProxySettings? Settings, string? Error) ReadProxy()
-    {
-        if (SelectedProxyMode.Mode != ProxyMode.Manual)
-            return (new ProxySettings { Mode = SelectedProxyMode.Mode, Kind = SelectedProxyKind.Kind }, null);
-        var parsed = ProxySettings.ParseAddress(ProxyAddress, SelectedProxyKind.Kind);
-        if (parsed is null)
-            return (null, Strings.Net_BadAddress);
-        return parsed.Validate() is { } error ? (null, error) : (parsed, null);
-    }
-
-    [RelayCommand]
-    private void ApplyProxy()
-    {
-        var (proxy, error) = ReadProxy();
-        if (proxy is null)
-        {
-            ProxyMessage = error;
-            return;
-        }
-
-        _backend.Settings.Proxy = proxy;
-        _backend.Save();
-        _backend.ApplyProxy(proxy);
-        if (proxy.Mode == ProxyMode.Manual)
-        {
-            SelectedProxyKind = ProxyKinds.First(k => k.Kind == proxy.Kind);
-            ProxyAddress = string.Create(CultureInfo.InvariantCulture, $"{proxy.Host}:{proxy.Port}");
-        }
-
-        ProxyMessage = Strings.Net_Applied;
-    }
-
-    private bool CanCheckConnection() => !IsCheckingConnection;
-
-    [RelayCommand(CanExecute = nameof(CanCheckConnection))]
-    private async Task CheckConnection()
-    {
-        var (proxy, error) = ReadProxy();
-        if (proxy is null)
-        {
-            ConnectionOk = false;
-            ConnectionText = error;
-            return;
-        }
-
-        IsCheckingConnection = true;
-        ConnectionText = Strings.Net_Checking;
-        try
-        {
-            var r = await _backend.CheckConnectionAsync(proxy);
-            ConnectionOk = r.Ok;
-            ConnectionText = string.Join(Environment.NewLine, r.Steps.Select(s =>
-                string.Format(CultureInfo.CurrentCulture, s.Ok ? Strings.Net_StepOk : Strings.Net_StepFailed, s.Target, s.Message)));
-        }
-        catch (Exception e)
-        {
-            ConnectionOk = false;
-            ConnectionText = e.Message;
-        }
-        finally
-        {
-            IsCheckingConnection = false;
         }
     }
 
@@ -396,6 +356,26 @@ public sealed partial class SettingsViewModel : ScreenViewModel
     [ObservableProperty]
     private string _downloadsDirectory = "";
 
+    /// <summary>Поле папки загрузок (FR-41a): как введено.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownloadsInputHint))]
+    private string _downloadsInput = "";
+
+    public string? DownloadsInputHint => YakUI.Core.Settings.PathExpander.Hint(DownloadsInput);
+
+    [RelayCommand]
+    private void ApplyDownloadsInput()
+    {
+        var (_, error) = YakUI.Core.Settings.PathExpander.ExistingDirectory(DownloadsInput);
+        if (error is not null)
+        {
+            DownloadsMessage = error;
+            return;
+        }
+
+        SetDownloads(DownloadsInput.Trim());
+    }
+
     [ObservableProperty]
     private bool _isDefaultDownloads;
 
@@ -406,11 +386,14 @@ public sealed partial class SettingsViewModel : ScreenViewModel
     private ObservableCollection<YakGroupViewModel> _yakGroups = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(PinCommand), nameof(UnpinCommand), nameof(RemoveManualCommand), nameof(ConfirmUnsignedCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PinCommand), nameof(UnpinCommand), nameof(RemoveManualCommand), nameof(ConfirmUnsignedCommand), nameof(DeleteDownloadedCommand))]
     private YakToolRowViewModel? _selectedTool;
 
     [ObservableProperty]
     private string? _yakMessage;
+
+    /// <summary>FR-14b: предупреждение в разделе yak.</summary>
+    public string? YakInternetProblem => _backend.YakInternetProblem;
 
     [ObservableProperty]
     private bool _isRefreshingYak;
@@ -440,6 +423,36 @@ public sealed partial class SettingsViewModel : ScreenViewModel
         var custom = _backend.Settings.DownloadsDirectory;
         IsDefaultDownloads = string.IsNullOrWhiteSpace(custom);
         DownloadsDirectory = IsDefaultDownloads ? _backend.DefaultDownloadsDirectory : custom!;
+        DownloadsInput = IsDefaultDownloads ? "" : custom!;
+        UpdateDownloadsSize();
+    }
+
+    // ---- Размер и очистка загрузок (FR-37c, FR-49) ----
+
+    [ObservableProperty]
+    private string _downloadsSizeText = "";
+
+    private void UpdateDownloadsSize()
+    {
+        try
+        {
+            DownloadsSizeText = string.Format(CultureInfo.CurrentCulture, Strings.Set_DownloadsSize,
+                DistributionRowViewModel.FormatSize(_backend.DownloadsFolderSize()), DistributionRowViewModel.FormatSize(_backend.InstallCacheSize()));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            DownloadsSizeText = "";
+        }
+    }
+
+    [RelayCommand]
+    private async Task CleanDownloadsAsync()
+    {
+        if (!await _dialogs.ConfirmAsync(Strings.Set_CleanDownloads, Strings.Set_CleanDownloadsConfirm, Strings.Set_CleanDownloadsButton))
+            return;
+        var removed = _backend.CleanDownloads();
+        DownloadsMessage = string.Format(CultureInfo.CurrentCulture, Strings.Set_CleanDownloadsDone, removed);
+        UpdateDownloadsSize();
     }
 
     [RelayCommand]
@@ -457,7 +470,7 @@ public sealed partial class SettingsViewModel : ScreenViewModel
 
     internal void SetDownloads(string? path)
     {
-        var target = path ?? _backend.DefaultDownloadsDirectory;
+        var target = path is null ? _backend.DefaultDownloadsDirectory : YakUI.Core.Settings.PathExpander.Expand(path); // FR-41a
         if (_backend.ApplyDownloadsDirectory(target) is { } error)
         {
             DownloadsMessage = string.Format(CultureInfo.CurrentCulture, Strings.Set_DownloadsFailed, error);
@@ -520,6 +533,29 @@ public sealed partial class SettingsViewModel : ScreenViewModel
 
     private bool CanRemoveManual() => SelectedTool is { IsManual: true };
 
+    private bool CanDeleteDownloaded() => SelectedTool?.Tool.Origin == YakToolOrigin.Downloaded;
+
+    /// <summary>
+    /// «Удалить скачанный» (FR-13): сборка yak, скачанная YakUI, удаляется с диска вместе с закреплением — в том числе
+    /// непринятая (например, потерявшая отметку происхождения после карантина базы, 21.8).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDeleteDownloaded))]
+    private async Task DeleteDownloaded()
+    {
+        if (SelectedTool?.Tool is not { } tool)
+            return;
+        var text = string.Format(CultureInfo.CurrentCulture, Strings.Set_YakDeleteConfirm, tool.Version?.ToString() ?? "?", tool.Path);
+        if (!await _dialogs.ConfirmAsync(Strings.Set_YakDelete, text, Strings.Set_YakDeleteButton))
+            return;
+        foreach (var key in (_backend.Settings.PinnedYak ?? []).Where(kv => string.Equals(kv.Value, tool.Path, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList())
+            _backend.Settings.PinnedYak!.Remove(key);
+        _backend.Save();
+        YakMessage = _backend.DeleteDownloadedYak(tool) is { } error
+            ? string.Format(CultureInfo.CurrentCulture, Strings.Set_YakDeleteFailed, error)
+            : string.Format(CultureInfo.CurrentCulture, Strings.Set_YakDeleted, tool.Version?.ToString() ?? "?");
+        await RefreshYak();
+    }
+
     private bool CanConfirmUnsigned() => SelectedTool is { NeedsConfirmation: true };
 
     /// <summary>Закрепить выбранный yak для его версии Rhino (FR-13).</summary>
@@ -561,12 +597,41 @@ public sealed partial class SettingsViewModel : ScreenViewModel
         await RefreshYak();
     }
 
+    /// <summary>Свой yak.exe по пути (FR-41a): относительный путь, переменные окружения.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(YakInputHint))]
+    private string _yakInput = "";
+
+    public string? YakInputHint => YakUI.Core.Settings.PathExpander.Hint(YakInput);
+
+    [RelayCommand]
+    private async Task AddManualPath()
+    {
+        var typed = YakInput.Trim();
+        var (_, error) = YakUI.Core.Settings.PathExpander.ExistingFile(typed);
+        if (error is not null)
+        {
+            YakMessage = error;
+            return;
+        }
+
+        var list = _backend.Settings.ManualYakPaths ??= [];
+        if (!list.Any(p => InstallOptionsViewModel.SamePath(p, typed)))
+        {
+            list.Add(typed);
+            _backend.Save();
+        }
+
+        YakInput = "";
+        await RefreshYak();
+    }
+
     [RelayCommand(CanExecute = nameof(CanRemoveManual))]
     private async Task RemoveManual()
     {
         if (SelectedTool?.Tool is not { } tool)
             return;
-        _backend.Settings.ManualYakPaths?.RemoveAll(p => string.Equals(p, tool.Path, StringComparison.OrdinalIgnoreCase));
+        _backend.Settings.ManualYakPaths?.RemoveAll(p => InstallOptionsViewModel.SamePath(p, tool.Path));
         foreach (var key in (_backend.Settings.PinnedYak ?? []).Where(kv => string.Equals(kv.Value, tool.Path, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList())
             _backend.Settings.PinnedYak!.Remove(key);
         _backend.Save();
@@ -701,5 +766,64 @@ public sealed partial class SettingsViewModel : ScreenViewModel
     {
         if (SelectedTool is { } t && System.IO.Path.GetDirectoryName(t.Path) is { } dir)
             _backend.OpenFolder(dir);
+    }
+
+    // ---- «О программе» (FR-80b) ----
+
+    /// <summary>Проверка новой версии YakUI (NFR-01a); null — в тестах без проверки.</summary>
+    [ObservableProperty]
+    private YakUiUpdatesViewModel? _updates;
+
+    public string AboutVersion => "YakUI " + (_backend.Environment?.Version ?? YakUI.Core.AppInfo.Version);
+
+    public string AboutDataDirectory => _backend.Environment?.DataDirectory ?? "—";
+
+    public string AboutLogsDirectory => _backend.Environment?.LogsDirectory ?? "—";
+
+    /// <summary>Запуск из пакета (21.9): куда Windows перенаправляет запись; null — не перенаправляется.</summary>
+    public string? AboutRedirected => _backend.Environment?.RedirectedDataDirectory is { } r
+        ? string.Format(CultureInfo.CurrentCulture, Strings.About_Redirected, _backend.Environment.PackageFamily, r)
+        : null;
+
+    [ObservableProperty]
+    private string? _aboutMessage;
+
+    [RelayCommand]
+    private void OpenDataFolder()
+    {
+        if (_backend.Environment is { } env)
+            _backend.OpenFolder(env.DataDirectory);
+    }
+
+    [RelayCommand]
+    private void OpenLogsFolder()
+    {
+        if (_backend.Environment is { } env)
+            _backend.OpenFolder(env.LogsDirectory);
+    }
+
+    /// <summary>«Скопировать отчёт» (FR-06): полный отчёт об окружении в буфер обмена.</summary>
+    [RelayCommand]
+    private async Task CopyReport()
+    {
+        await _backend.CopyToClipboardAsync(_backend.EnvironmentReport());
+        AboutMessage = Strings.About_ReportCopied;
+    }
+
+    /// <summary>«Сохранить отчёт…» (FR-06): полный отчёт об окружении в файл.</summary>
+    [RelayCommand]
+    private async Task SaveReport()
+    {
+        var name = string.Create(CultureInfo.InvariantCulture, $"YakUI-env-{DateTime.Now:yyyyMMdd-HHmm}.txt");
+        try
+        {
+            var path = await _backend.SaveTextFileAsync(Strings.About_SaveReport, name, _backend.EnvironmentReport());
+            if (path is not null)
+                AboutMessage = string.Format(CultureInfo.CurrentCulture, Strings.About_ReportSaved, path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            AboutMessage = e.Message;
+        }
     }
 }

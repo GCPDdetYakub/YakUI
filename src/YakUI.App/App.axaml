@@ -1,8 +1,17 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:YakUI.App.Converters"
              x:Class="YakUI.App.App"
              RequestedThemeVariant="Default">
-  <!-- Default — следовать системной теме (FR-83). -->
+  <!-- Default — следовать системной теме (FR-83). Токены оформления — FR-110. -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://YakUI/Styles/Tokens.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <c:UpperConverter x:Key="Upper" />
+    </ResourceDictionary>
+  </Application.Resources>
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://YakUI/Styles/AppStyles.axaml" />

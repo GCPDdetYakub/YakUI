@@ -30,6 +30,9 @@ public sealed class DownloadRegistry
 
     public DownloadRecord? FindByUrl(string url) => Query("WHERE url = $u", ("$u", url)).FirstOrDefault();
 
+    /// <summary>Загрузки с таким SHA-256 (FR-101c: перетащенный .yak скачан YakUI).</summary>
+    public IReadOnlyList<DownloadRecord> FindBySha256(string sha256) => Query("WHERE lower(sha256) = lower($h)", ("$h", sha256));
+
     public IReadOnlyList<DownloadRecord> All() => Query("ORDER BY completed_at DESC");
 
     public DownloadRecord Upsert(DownloadRecord r) => _db.WithConnection(c =>
@@ -52,7 +55,9 @@ public sealed class DownloadRegistry
         cmd.Parameters.AddWithValue("$c", r.CompletedAt.ToString("O", CultureInfo.InvariantCulture));
         cmd.Parameters.AddWithValue("$sm", r.ServerModifiedAt is { } sm ? sm.ToString("O", CultureInfo.InvariantCulture) : DBNull.Value);
         cmd.Parameters.AddWithValue("$pa", r.PublishedAt is { } pa ? pa.ToString("O", CultureInfo.InvariantCulture) : DBNull.Value);
-        return r with { Id = Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) };
+        var id = Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        _db.Changed("downloads"); // копия вне базы (DurableState)
+        return r with { Id = id };
     });
 
     public void Remove(long id) => _db.WithConnection(c =>
@@ -61,6 +66,7 @@ public sealed class DownloadRegistry
         cmd.CommandText = "DELETE FROM downloads WHERE id = $id;";
         cmd.Parameters.AddWithValue("$id", id);
         cmd.ExecuteNonQuery();
+        _db.Changed("downloads"); // копия вне базы (DurableState)
     });
 
     private IReadOnlyList<DownloadRecord> Query(string where, params (string Name, object Value)[] args) => _db.WithConnection(c =>

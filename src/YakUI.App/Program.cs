@@ -17,6 +17,13 @@ internal static class Program
 
         var paths = new WindowsPlatformPaths();
 
+        // 21.9: запущен изнутри MSIX-приложения (кнопка в Claude, установщик оттуда) — Windows перенаправила бы запись
+        // в существующие файлы данных в папку пакета, и лог с базой «пропали» бы из %LOCALAPPDATA%\YakUI.
+        // Перезапуск через Проводник — вне пакета. Один раз: метка в %TEMP% не даёт зациклиться.
+        if (!paths.IsPortable && WindowsPackageContext.DetectRedirectingPackage(paths.DataDirectory) is not null && Environment.ProcessPath is { } exe
+            && TryMarkRelaunch() && WindowsPackageContext.RelaunchOutsidePackage(exe))
+            return 0;
+
         // 16.1: portable-версия (portable.flag) в папке без права записи, например в Program Files.
         if (paths.IsPortable && !YakUI.Core.Platform.DirectoryAccess.CanWrite(paths.DataDirectory))
         {
@@ -25,13 +32,13 @@ internal static class Program
                 Resources.Strings.Portable_NotWritable, AppContext.BaseDirectory));
             return 1;
         }
-        using var instance = SingleInstance.TryAcquire(paths.DataDirectory);
-        if (instance is null)
-        {
-            // Окно уже открыто — показать его и выйти.
-            SingleInstance.SignalExisting(paths.DataDirectory);
+        var acquired = SingleInstance.TryAcquire(paths.DataDirectory);
+        // Окно уже открыто — показать его и выйти. Прежний YakUI ещё завершается (окна нет, операции дописываются) — дождаться его.
+        if (acquired is null && !SingleInstance.SignalExisting(paths.DataDirectory))
+            acquired = SingleInstance.TryAcquire(paths.DataDirectory, TimeSpan.FromMinutes(3));
+        if (acquired is null)
             return 0;
-        }
+        using var instance = acquired;
 
         Instance = instance;
 
@@ -46,6 +53,23 @@ internal static class Program
         }
 
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    /// <summary>Метка «уже перезапускались» не старше минуты — защита от повторного перезапуска по кругу.</summary>
+    private static bool TryMarkRelaunch()
+    {
+        try
+        {
+            var marker = Path.Combine(Path.GetTempPath(), "YakUI-relaunch.flag");
+            if (File.Exists(marker) && DateTime.UtcNow - File.GetLastWriteTimeUtc(marker) < TimeSpan.FromMinutes(1))
+                return false;
+            File.WriteAllText(marker, DateTime.UtcNow.ToString("O"));
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Источник — только копия YakUI (<c>hosts.yakui.bak</c>), цель — системный hosts, вычисленный здесь же.</summary>

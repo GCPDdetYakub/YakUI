@@ -84,6 +84,19 @@ public sealed class PackageVersion : IComparable<PackageVersion>, IEquatable<Pac
         return true;
     }
 
+    /// <summary>
+    /// FR-50 (0.4.19): номер в виде, в котором его пишет yak, — не меньше трёх чисел (<c>0.4</c> → <c>0.4.0</c>); четыре числа,
+    /// prerelease и build сохраняются. Не версия — строка как есть.
+    /// </summary>
+    public static string Normalize(string text)
+    {
+        if (!TryParse(text, out var v) || v._numbers.Length >= 3)
+            return text.Trim();
+        var end = v.Original.IndexOfAny(['-', '+']);
+        var numbers = end < 0 ? v.Original : v.Original[..end];
+        return numbers + string.Concat(Enumerable.Repeat(".0", 3 - v._numbers.Length)) + (end < 0 ? "" : v.Original[end..]);
+    }
+
     public int CompareTo(PackageVersion? other)
     {
         if (other is null)

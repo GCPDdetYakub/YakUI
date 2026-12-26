@@ -22,26 +22,22 @@ public sealed class YakCli
     private readonly IProcessRunner _runner;
     private readonly OperationJournal? _journal;
 
-    public YakCli(IProcessRunner runner, OperationJournal? journal = null, Func<IReadOnlyDictionary<string, string?>>? environment = null)
+    public YakCli(IProcessRunner runner, OperationJournal? journal = null)
     {
         _runner = runner;
         _journal = journal;
-        _environment = environment ?? (() => Net.SwitchableProxy.Shared.Settings.YakEnvironment());
     }
 
-    private readonly Func<IReadOnlyDictionary<string, string?>> _environment;
-
-    public async Task<ProcessResult> RunAsync(string yakPath, IReadOnlyList<string> args, TimeSpan? timeout = null, CancellationToken ct = default)
+    public async Task<ProcessResult> RunAsync(string yakPath, IReadOnlyList<string> args, TimeSpan? timeout = null, CancellationToken ct = default, string? workingDirectory = null)
     {
         var action = $"{Path.GetFileName(yakPath)} {string.Join(' ', args)}".Trim();
         ProcessResult result;
         try
         {
-            // FR-95a: прокси из «Настроек» передаётся yak через переменные окружения.
-            var env = _environment();
-            result = env.Count == 0
+            // yak запускается с обычным окружением пользователя (14.3: своих настроек прокси у YakUI нет).
+            result = workingDirectory is null
                 ? await _runner.RunAsync(yakPath, args, timeout ?? DefaultTimeout, ct).ConfigureAwait(false)
-                : await _runner.RunAsync(yakPath, args, timeout ?? DefaultTimeout, env, ct).ConfigureAwait(false);
+                : await _runner.RunInAsync(yakPath, args, workingDirectory, timeout ?? DefaultTimeout, ct).ConfigureAwait(false);
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {
@@ -72,9 +68,9 @@ public sealed class YakCli
     /// <c>yak list</c>. Используется и для определения привязки (FR-13); для просмотра установленного
     /// вызывающий обязан сначала проверить привязку (FR-19a).
     /// </summary>
-    public async Task<YakListResult> ListAsync(string yakPath, CancellationToken ct = default)
+    public async Task<YakListResult> ListAsync(string yakPath, CancellationToken ct = default, TimeSpan? timeout = null)
     {
-        var r = await RunAsync(yakPath, ["list"], TimeSpan.FromSeconds(60), ct).ConfigureAwait(false);
+        var r = await RunAsync(yakPath, ["list"], timeout ?? TimeSpan.FromSeconds(60), ct).ConfigureAwait(false);
         EnsureSuccess(r, "list");
         return YakOutputParser.ParseList(r.StdOut);
     }
@@ -98,6 +94,6 @@ public sealed class YakCli
         if (r.TimedOut)
             throw new YakCliException(L.T("YakCli.33", $"yak {command}: превышено время ожидания."), r);
         if (r.ExitCode != 0)
-            throw new YakCliException(L.T("YakCli.32", $"yak {command}: код {r.ExitCode}. {(r.StdErr.Length > 0 ? r.StdErr : r.StdOut).Trim()}"), r);
+            throw new YakCliException(L.T("YakCli.32", $"yak {command}: код {r.ExitCode}. {YakOutput.FirstLine(r.StdErr.Length > 0 ? r.StdErr : r.StdOut)}"), r);
     }
 }

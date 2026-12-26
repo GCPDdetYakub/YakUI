@@ -28,7 +28,10 @@ public sealed class OperationContext
     public CancellationToken Token { get; }
 
     /// <summary>Прогресс 0…1; null — неопределённый.</summary>
-    public void Report(double? fraction, string? detail = null) => _op.Update(fraction, detail);
+    public void Report(double? fraction, string? detail = null) => _op.Update(fraction, detail is null ? null : () => detail);
+
+    /// <summary>Подробность вычисляется в UI-потоке — на текущем языке (0.4.17: язык меняется, операция продолжается).</summary>
+    public void Report(double? fraction, Func<string> detail) => _op.Update(fraction, detail);
 }
 
 /// <summary>Одна фоновая операция в строке состояния.</summary>
@@ -38,15 +41,23 @@ public sealed partial class BackgroundOperation : ObservableObject
     private readonly IUiDispatcher _ui;
     private readonly Action<BackgroundOperation> _remove;
 
-    internal BackgroundOperation(string title, bool cancellable, IUiDispatcher ui, Action<BackgroundOperation> remove)
+    private readonly Func<string> _title;
+
+    internal BackgroundOperation(Func<string> title, bool cancellable, IUiDispatcher ui, Action<BackgroundOperation> remove)
     {
-        Title = title;
+        _title = title;
         CanCancel = cancellable;
         _ui = ui;
         _remove = remove;
     }
 
-    public string Title { get; }
+    public string Title => _title();
+
+    /// <summary>Язык сменён: название — на новом языке.</summary>
+    internal void RefreshTitle() => OnPropertyChanged(nameof(Title));
+
+    /// <summary>Выход из YakUI: отменить (без проверки <see cref="CanCancel"/> — её делает вызывающий).</summary>
+    internal void Stop() => _cts.Cancel();
 
     public bool CanCancel { get; }
 
@@ -65,16 +76,19 @@ public sealed partial class BackgroundOperation : ObservableObject
 
     public bool IsRunning => State == OperationState.Running;
 
+    /// <summary>0.4.14: пока идёт, язык не переключается.</summary>
+    public bool BlocksLanguage { get; init; } = true;
+
     public bool IsFinishedWithMessage => State is OperationState.Failed or OperationState.Cancelled;
 
     internal CancellationToken Token => _cts.Token;
 
-    internal void Update(double? fraction, string? detail) => _ui.Post(() =>
+    internal void Update(double? fraction, Func<string>? detail) => _ui.Post(() =>
     {
         IsIndeterminate = fraction is null;
         Progress = Math.Clamp(fraction ?? 0, 0, 1) * 100;
         if (detail is not null)
-            Detail = detail;
+            Detail = detail();
     });
 
     internal void Finish(OperationState state, string? detail) => _ui.Post(() =>
@@ -119,9 +133,86 @@ public sealed class BackgroundOperations
     /// <summary>Число выполняющихся операций (FR-19: переключение yak — когда других нет).</summary>
     public int RunningCount => Volatile.Read(ref _running);
 
-    public Task RunAsync(string title, Func<OperationContext, Task> work, bool cancellable = true)
+    /// <param name="blocksLanguage">
+    /// 0.4.14: смену языка блокируют только изменения на диске (установка, удаление, обновление, перенос);
+    /// построение каталога, проверка yak и тихие пересчёты — нет.
+    /// </param>
+    public Task RunAsync(string title, Func<OperationContext, Task> work, bool cancellable = true, bool blocksLanguage = true) =>
+        RunAsync(() => title, work, cancellable, blocksLanguage);
+
+    private readonly Dictionary<BackgroundOperation, Task> _tasks = [];
+    private bool _stopping;
+
+    /// <summary>YakUI закрывается: новые операции не начинаются.</summary>
+    public bool IsStopping
     {
-        var op = new BackgroundOperation(title, cancellable, _ui, o => _ui.Post(() => Items.Remove(o)));
+        get
+        {
+            lock (_tasks)
+                return _stopping;
+        }
+    }
+
+    /// <summary>
+    /// Выход (0.4.17): отменить всё, что можно отменить, и дождаться конца; установка и удаление не прерываются —
+    /// им даётся <paramref name="diskTimeout"/>. false — что-то не закончилось: базу закрывать нельзя.
+    /// </summary>
+    public async Task<bool> StopAsync(TimeSpan timeout, TimeSpan diskTimeout)
+    {
+        KeyValuePair<BackgroundOperation, Task>[] running;
+        lock (_tasks)
+        {
+            _stopping = true;
+            running = [.. _tasks];
+        }
+
+        foreach (var (op, _) in running.Where(r => r.Key.CanCancel))
+            op.Stop();
+        var all = Task.WhenAll(running.Select(r => r.Value));
+        var limit = running.Any(r => !r.Key.CanCancel) ? diskTimeout : timeout;
+        return await Task.WhenAny(all, Task.Delay(limit)).ConfigureAwait(false) == all;
+    }
+
+    /// <summary>Что ещё идёт (для лога при выходе).</summary>
+    internal IReadOnlyList<string> Unfinished()
+    {
+        lock (_tasks)
+            return [.. _tasks.Keys.Select(o => o.Title)];
+    }
+
+    /// <summary>Названия идущих операций — на новом языке.</summary>
+    public void RefreshTitles()
+    {
+        foreach (var o in Items)
+            o.RefreshTitle();
+    }
+
+    /// <param name="titleSource">Название: вычисляется заново после смены языка.</param>
+    public Task RunAsync(Func<string> titleSource, Func<OperationContext, Task> work, bool cancellable = true, bool blocksLanguage = true)
+    {
+        var title = titleSource();
+        var op = new BackgroundOperation(titleSource, cancellable, _ui, o => _ui.Post(() => Items.Remove(o))) { BlocksLanguage = blocksLanguage };
+        lock (_tasks)
+        {
+            if (_stopping)
+                return Task.CompletedTask;
+            var task = Start(op, title, work);
+            if (!task.IsCompleted)
+            {
+                _tasks[op] = task;
+                _ = task.ContinueWith(_ =>
+                {
+                    lock (_tasks)
+                        _tasks.Remove(op);
+                }, TaskScheduler.Default);
+            }
+
+            return task;
+        }
+    }
+
+    private Task Start(BackgroundOperation op, string title, Func<OperationContext, Task> work)
+    {
         _ui.Post(() => Items.Add(op));
         _log.Info($"Операция начата: {title}");
 

@@ -13,7 +13,11 @@ namespace YakUI.Core.Downloads;
 /// <summary>Что скачать: прямая ссылка из API (FR-36) и данные для реестра.</summary>
 public sealed record DownloadRequest(string Url, string Filename, string? Package = null, string? Version = null, string? Tag = null, long? ExpectedSize = null, DateTimeOffset? PublishedAt = null);
 
-public sealed record DownloadProgress(long Done, long? Total, bool Verifying = false);
+/// <param name="Restarted">Докачка невозможна (сервер не поддерживает Range или файл изменился) — загрузка начата заново (FR-38).</param>
+public sealed record DownloadProgress(long Done, long? Total, bool Verifying = false, bool Restarted = false);
+
+/// <summary>Недокачанная или неудачная загрузка, найденная при запуске по <c>.part</c> / <c>.part.json</c> (FR-38).</summary>
+public sealed record PendingDownload(DownloadRequest Request, long BytesDone, string? Error);
 
 public sealed class DownloadFailedException : Exception
 {
@@ -35,12 +39,13 @@ public sealed class Downloader : IDisposable
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private readonly HttpClient _http;
-    private readonly DownloadRegistry _registry;
+    private readonly DownloadRegistry? _registry;
     private readonly IAppLog? _log;
     private readonly OperationJournal? _journal;
     private readonly TimeProvider _time;
 
-    public Downloader(string directory, DownloadRegistry registry, HttpMessageHandler? handler = null, IAppLog? log = null, OperationJournal? journal = null, TimeProvider? time = null)
+    /// <param name="registry">Реестр загрузок; null — временная папка установки (FR-37c): файлы не попадают в «Загрузки».</param>
+    public Downloader(string directory, DownloadRegistry? registry, HttpMessageHandler? handler = null, IAppLog? log = null, OperationJournal? journal = null, TimeProvider? time = null)
     {
         Directory = directory;
         _registry = registry;
@@ -48,7 +53,7 @@ public sealed class Downloader : IDisposable
         _journal = journal;
         _time = time ?? TimeProvider.System;
         _http = handler is null
-            ? new HttpClient(Net.SwitchableProxy.CreateHandler())
+            ? new HttpClient(new SocketsHttpHandler())
             : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = Timeout.InfiniteTimeSpan; // большие файлы; обрыв ловится через таймаут чтения
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("YakUI", AppInfo.Version));
@@ -61,9 +66,17 @@ public sealed class Downloader : IDisposable
     /// <summary>Таймаут ожидания данных от сервера при чтении.</summary>
     public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(60);
 
+    /// <summary>Автоповторы при временных сбоях (NFR-03): каждый повтор докачивает <c>.part</c>.</summary>
+    public int MaxRetries { get; init; } = TransientRetry.DefaultMaxRetries;
+
+    public TimeSpan InitialRetryDelay { get; init; } = TransientRetry.DefaultInitialDelay;
+
+    /// <summary>Ожидание между повторами (для тестов).</summary>
+    public Func<TimeSpan, CancellationToken, Task>? RetryDelay { get; init; }
+
     /// <summary>Уже скачанный файл для URL, если он на месте; иначе null.</summary>
     public DownloadRecord? FindExisting(string url) =>
-        _registry.FindByUrl(url) is { } r && File.Exists(r.Path) && new FileInfo(r.Path).Length == r.Size ? r : null;
+        _registry?.FindByUrl(url) is { } r && File.Exists(r.Path) && new FileInfo(r.Path).Length == r.Size ? r : null;
 
     public async Task<DownloadRecord> DownloadAsync(DownloadRequest request, IProgress<DownloadProgress>? progress = null, CancellationToken ct = default)
     {
@@ -82,9 +95,23 @@ public sealed class Downloader : IDisposable
         var part = target + ".part";
         var partMeta = part + ".json";
 
+        // FR-38: описание загрузки рядом с .part — очередь восстановится после перезапуска.
+        var startMeta = ReadPartMeta(partMeta);
+        var sameUrl = startMeta is not null && startMeta.Url == request.Url;
+        if (!sameUrl)
+            DeleteQuietly(part);
+        WritePartMeta(partMeta, PartMeta.Of(request, sameUrl ? startMeta!.ETag : null, sameUrl ? startMeta!.LastModified : null, null, _time.GetUtcNow()));
+
         try
         {
-            var lastModified = await FetchAsync(request, uri, part, partMeta, progress, ct).ConfigureAwait(false);
+            // NFR-03: временный сбой сети — повтор с экспоненциальной задержкой; докачка продолжает .part.
+            var lastModified = await TransientRetry.RunAsync(
+                c => FetchAsync(request, uri, part, partMeta, progress, c), ct, MaxRetries, InitialRetryDelay, RetryDelay,
+                (n, e) =>
+                {
+                    _log?.Warning($"Скачивание {filename}: сбой ({e.Message}), повтор {n} из {MaxRetries}.");
+                    _journal?.Write("download", filename, "retry", details: new { request.Url, attempt = n, error = e.Message });
+                }).ConfigureAwait(false);
 
             progress?.Report(new DownloadProgress(new FileInfo(part).Length, new FileInfo(part).Length, Verifying: true));
             var size = new FileInfo(part).Length;
@@ -101,7 +128,8 @@ public sealed class Downloader : IDisposable
             if (lastModified is { } lm)
                 File.SetLastWriteTimeUtc(target, lm.UtcDateTime);
 
-            var record = _registry.Upsert(new DownloadRecord(0, request.Url, filename, target, size, sha, request.Package, request.Version, request.Tag, _time.GetUtcNow(), lastModified, request.PublishedAt));
+            var fresh = new DownloadRecord(0, request.Url, filename, target, size, sha, request.Package, request.Version, request.Tag, _time.GetUtcNow(), lastModified, request.PublishedAt);
+            var record = _registry?.Upsert(fresh) ?? fresh;
             _log?.Info($"Скачан {filename}: {size / 1024} КБ, SHA-256 {sha}.");
             _journal?.Write("download", filename, "ok", details: new { request.Url, size, sha });
             return record;
@@ -116,14 +144,20 @@ public sealed class Downloader : IDisposable
         }
         catch (DownloadFailedException e)
         {
+            // Недокачанное не годится; описание с ошибкой остаётся — «Повторить» начнёт заново (FR-38).
             DeleteQuietly(part);
-            DeleteQuietly(partMeta);
+            if (e.IsGone)
+                DeleteQuietly(partMeta); // файла на сервере нет (FR-37a) — повторять нечего
+            else
+                WritePartMeta(partMeta, PartMeta.Of(request, null, null, e.Message, _time.GetUtcNow()));
             _journal?.Write("download", filename, e.IsGone ? "gone" : "error", details: new { request.Url, error = e.Message });
             throw;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or TimeoutException)
         {
             // .part остаётся — следующая попытка докачает.
+            if (ReadPartMeta(partMeta) is { } m)
+                WritePartMeta(partMeta, m with { Error = e.Message, Updated = _time.GetUtcNow() });
             _journal?.Write("download", filename, "error", details: new { request.Url, error = e.Message });
             throw new DownloadFailedException(e.Message, e);
         }
@@ -154,14 +188,21 @@ public sealed class Downloader : IDisposable
             throw new HttpRequestException($"HTTP {(int)response.StatusCode} {response.ReasonPhrase}", null, response.StatusCode);
 
         var append = response.StatusCode == HttpStatusCode.PartialContent && resumeFrom > 0;
+        if (!append && resumeFrom > 0)
+        {
+            // Сервер прислал файл целиком (не умеет Range или файл изменился) — начинаем заново, с пояснением (FR-38).
+            _log?.Info($"Скачивание {Path.GetFileName(part)}: сервер не продолжил с {resumeFrom} байт, загрузка заново.");
+            progress?.Report(new DownloadProgress(0, response.Content.Headers.ContentLength, Restarted: true));
+        }
+
         if (!append)
-            resumeFrom = 0; // сервер прислал файл целиком (изменился или без Range) — начинаем заново
+            resumeFrom = 0;
 
         var total = append
             ? response.Content.Headers.ContentRange?.Length
             : response.Content.Headers.ContentLength;
         var lastModified = response.Content.Headers.LastModified ?? (append ? meta!.LastModified : null);
-        WritePartMeta(partMeta, new PartMeta(request.Url, response.Headers.ETag?.ToString() ?? (append ? meta!.ETag : null), lastModified));
+        WritePartMeta(partMeta, PartMeta.Of(request, response.Headers.ETag?.ToString() ?? (append ? meta!.ETag : null), lastModified, null, _time.GetUtcNow()));
 
         await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await using var output = new FileStream(part, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
@@ -269,5 +310,84 @@ public sealed class Downloader : IDisposable
 
     public void Dispose() => _http.Dispose();
 
-    private sealed record PartMeta(string Url, string? ETag, DateTimeOffset? LastModified);
+    /// <summary>Брошенные загрузки старше этого срока удаляются при запуске (FR-38).</summary>
+    public static readonly TimeSpan AbandonedAge = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// FR-38: недокачанные и неудачные загрузки папки по <c>.part.json</c> (с <c>.part</c> или без); брошенные старше
+    /// <see cref="AbandonedAge"/> и <c>.part</c> без описания старше того же срока удаляются, запись в лог.
+    /// </summary>
+    public IReadOnlyList<PendingDownload> RestorePending()
+    {
+        var result = new List<PendingDownload>();
+        if (!System.IO.Directory.Exists(Directory))
+            return result;
+        var now = _time.GetUtcNow();
+        foreach (var json in System.IO.Directory.EnumerateFiles(Directory, "*.part.json"))
+        {
+            var part = json[..^".json".Length];
+            var meta = ReadPartMeta(json);
+            var touched = new[] { json, part }.Where(File.Exists).Select(f => (DateTimeOffset)File.GetLastWriteTimeUtc(f)).Max();
+            var updated = meta?.Updated is { } u && u > touched ? u : touched;
+            if (meta?.Filename is null || now - updated > AbandonedAge)
+            {
+                DeleteQuietly(part);
+                DeleteQuietly(json);
+                _log?.Info($"Удалена брошенная загрузка {Path.GetFileName(part)} (последнее изменение {updated.ToLocalTime():dd.MM.yyyy}).");
+                continue;
+            }
+
+            var done = File.Exists(part) ? new FileInfo(part).Length : 0;
+            result.Add(new PendingDownload(meta.ToRequest(), done, meta.Error));
+        }
+
+        foreach (var part in System.IO.Directory.EnumerateFiles(Directory, "*.part"))
+        {
+            if (!File.Exists(part + ".json") && now - File.GetLastWriteTimeUtc(part) > AbandonedAge)
+            {
+                DeleteQuietly(part);
+                _log?.Info($"Удалена брошенная загрузка {Path.GetFileName(part)}.");
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>«Удалить» в очереди (FR-38): убрать <c>.part</c> и его описание.</summary>
+    public void DiscardPart(DownloadRequest request)
+    {
+        string part;
+        try
+        {
+            part = Path.Combine(Directory, SafeFileName(request.Filename)) + ".part";
+        }
+        catch (DownloadFailedException)
+        {
+            return;
+        }
+
+        DeleteQuietly(part);
+        DeleteQuietly(part + ".json");
+    }
+
+    private sealed record PartMeta(string Url, string? ETag, DateTimeOffset? LastModified)
+    {
+        public string? Filename { get; init; }
+        public string? Package { get; init; }
+        public string? Version { get; init; }
+        public string? Tag { get; init; }
+        public long? ExpectedSize { get; init; }
+        public DateTimeOffset? PublishedAt { get; init; }
+        public string? Error { get; init; }
+        public DateTimeOffset? Updated { get; init; }
+
+        public static PartMeta Of(DownloadRequest r, string? etag, DateTimeOffset? lastModified, string? error, DateTimeOffset now) =>
+            new(r.Url, etag, lastModified)
+            {
+                Filename = r.Filename, Package = r.Package, Version = r.Version, Tag = r.Tag, ExpectedSize = r.ExpectedSize,
+                PublishedAt = r.PublishedAt, Error = error, Updated = now,
+            };
+
+        public DownloadRequest ToRequest() => new(Url, Filename!, Package, Version, Tag, ExpectedSize, PublishedAt);
+    }
 }

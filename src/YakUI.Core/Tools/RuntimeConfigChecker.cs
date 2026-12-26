@@ -59,13 +59,15 @@ public sealed class RuntimeConfigChecker
         if (!_fs.FileExists(configPath))
             return RuntimeRequirement.SelfContained;
 
-        var frameworks = ReadFrameworks(_fs.ReadAllText(configPath));
+        var json = _fs.ReadAllText(configPath);
+        var frameworks = ReadFrameworks(json);
         if (frameworks.Count == 0)
             return RuntimeRequirement.SelfContained;
 
+        var rollForward = ReadRollForward(json);
         return new RuntimeRequirement(
             true,
-            frameworks.Select(f => new RequiredFramework(f.Name, f.Version, Resolve(_probe.GetInstalledVersions(f.Name), f.Version))).ToList());
+            frameworks.Select(f => new RequiredFramework(f.Name, f.Version, Resolve(_probe.GetInstalledVersions(f.Name), f.Version, rollForward))).ToList());
     }
 
     internal static IReadOnlyList<(string Name, Version Version)> ReadFrameworks(string json)
@@ -96,7 +98,29 @@ public sealed class RuntimeConfigChecker
         }
     }
 
-    /// <summary>Roll-forward: тот же major и версия не ниже требуемой. Возвращает наибольшую подходящую.</summary>
-    internal static Version? Resolve(IReadOnlyList<Version> installed, Version required) =>
-        installed.Where(v => v.Major == required.Major && v >= required).OrderByDescending(v => v).FirstOrDefault();
+    /// <summary><c>runtimeOptions.rollForward</c>; нет поля — <c>Minor</c> (правило .NET по умолчанию).</summary>
+    internal static string ReadRollForward(string json)
+    {
+        using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        return doc.RootElement.TryGetProperty("runtimeOptions", out var o) && o.TryGetProperty("rollForward", out var r) && r.GetString() is { Length: > 0 } s
+            ? s
+            : "Minor";
+    }
+
+    /// <summary>
+    /// Roll-forward (FR-14a) по полю <c>rollForward</c>: <c>Minor</c> (по умолчанию) — тот же major, версия не ниже;
+    /// <c>Major</c> и <c>LatestMajor</c> — подходит и более новый major; <c>Disable</c>, <c>Patch</c>, <c>LatestPatch</c> —
+    /// тот же major.minor. Возвращает наибольшую подходящую.
+    /// </summary>
+    internal static Version? Resolve(IReadOnlyList<Version> installed, Version required, string rollForward = "Minor")
+    {
+        var policy = rollForward.ToLowerInvariant();
+        bool Fits(Version v) => v >= required && policy switch
+        {
+            "major" or "latestmajor" => true,
+            "disable" or "patch" or "latestpatch" => v.Major == required.Major && v.Minor == required.Minor,
+            _ => v.Major == required.Major,
+        };
+        return installed.Where(Fits).OrderByDescending(v => v).FirstOrDefault();
+    }
 }

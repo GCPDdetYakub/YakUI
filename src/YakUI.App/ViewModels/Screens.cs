@@ -27,6 +27,9 @@ public abstract class ScreenViewModel : ObservableObject
     public ScreenKind Kind { get; }
 
     public string Title { get; }
+
+    /// <summary>Место в боковом меню (FR-110f): «Настройки» — внизу, остальные — сверху.</summary>
+    public Avalonia.Controls.Dock Dock => Kind == ScreenKind.Settings ? Avalonia.Controls.Dock.Bottom : Avalonia.Controls.Dock.Top;
 }
 
 /// <summary>Заглушка экрана, который появится на следующих шагах или этапах.</summary>

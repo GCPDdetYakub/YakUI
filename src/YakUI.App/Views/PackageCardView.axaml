@@ -3,177 +3,344 @@
              xmlns:vm="using:YakUI.App.ViewModels"
              xmlns:r="using:YakUI.App.Resources"
              xmlns:v="using:YakUI.App.Views"
+             xmlns:cat="using:YakUI.Core.Catalog"
              x:Class="YakUI.App.Views.PackageCardView"
              x:DataType="vm:PackageCardViewModel">
 
+  <!-- Карточка пакета — «технический паспорт» (FR-30, FR-110e, макет G 4.8). Весь текст выделяется (FR-30). -->
   <UserControl.Styles>
-    <Style Selector=":is(TextBlock).section">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Margin" Value="0,10,0,4" />
+    <!-- Пронумерованные характеристики: номер · название · значение, линия Line снизу. -->
+    <Style Selector="Grid.spec">
+      <Setter Property="Margin" Value="0" />
     </Style>
-    <Style Selector=":is(TextBlock).label">
-      <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
-      <Setter Property="Margin" Value="0,0,12,4" />
+    <Style Selector="Border.specRow">
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="0,8" />
+    </Style>
+    <Style Selector="Border.specRow :is(TextBlock).n">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource Text2}" />
+      <Setter Property="Width" Value="28" />
+    </Style>
+    <Style Selector="Border.specRow :is(TextBlock).k">
+      <Setter Property="Foreground" Value="{DynamicResource Text2}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+    <Style Selector="Border.specRow :is(TextBlock).v">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- Кнопки карточки (как в RIR 1.21.0): у каждой своя рамка, радиус 6; главная 48 px, ниже ряд 40 px с зазором 8. -->
+    <Style Selector="StackPanel.actions Button">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="6,0" />
+    </Style>
+    <!-- Подписи кнопок не обрезаются (design 7): в узкой карточке переносятся. -->
+    <Style Selector="StackPanel.actions Button /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="StackPanel.actions Button.primary">
+      <Setter Property="Height" Value="48" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="16,0" />
+    </Style>
+    <Style Selector="StackPanel.actions Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+      <Setter Property="Opacity" Value="0.9" />
+    </Style>
+    <Style Selector="StackPanel.actions Button.primary:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text2}" />
     </Style>
   </UserControl.Styles>
 
-  <ScrollViewer x:Name="CardScroll" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="6" Margin="0,0,8,0">
+  <DockPanel>
 
-      <!-- Заголовок: значок (заглушка FR-34a до шага 2.6), имя, авторы, статус. -->
-      <StackPanel Orientation="Horizontal" Spacing="12">
-        <v:PackageIconView x:Name="CardIcon" Width="48" Height="48" DataContext="{Binding Item.Icon}" />
+    <!-- Блок кнопок закреплён внизу (FR-30a, FR-49a, как в RIR): отступ 16 сверху; прокрутка заканчивается над ним. -->
+    <StackPanel x:Name="ActionsBlock" DockPanel.Dock="Bottom" Spacing="8" Margin="0,16,8,0">
+      <!-- FR-84a: ход установки выбранного пакета. -->
+      <Panel MinHeight="32" IsVisible="{Binding Progress.IsActive, FallbackValue=False}">
+        <ProgressBar Classes="rowprogress" Value="{Binding Progress.Percent, FallbackValue=0}" IsHitTestVisible="False" />
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0" VerticalAlignment="Center">
+          <TextBlock Classes="mono" Text="{Binding Progress.StageText, FallbackValue=''}" VerticalAlignment="Center" />
+          <Button Classes="link" MinHeight="0" Content="{x:Static r:Strings.Prog_Cancel}" Command="{Binding Progress.CancelCommand, FallbackValue={x:Null}}"
+                  IsVisible="{Binding Progress.CanCancel, FallbackValue=False}" />
+        </StackPanel>
+      </Panel>
+      <Border Classes="rowfailed" Padding="12,8" IsVisible="{Binding Progress.IsFailed, FallbackValue=False}">
+        <SelectableTextBlock Text="{Binding Progress.ErrorText, FallbackValue=''}" TextWrapping="Wrap" FontSize="12" />
+      </Border>
 
-        <StackPanel VerticalAlignment="Center" MaxWidth="300">
-          <SelectableTextBlock Text="{Binding Item.Name}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
-          <SelectableTextBlock Classes="muted" Text="{Binding Item.Authors}" TextWrapping="Wrap" />
+      <StackPanel Classes="actions" Spacing="8">
+        <Panel>
+          <Button x:Name="InstallButton" Classes="primary" Command="{Binding InstallCommand}" IsVisible="{Binding ShowInstall}"
+                  ToolTip.Tip="{Binding InstallReason}" ToolTip.ShowOnDisabled="True">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{x:Static r:Strings.Card_Install}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="mono" FontSize="13" Text="→" VerticalAlignment="Center" />
+            </Grid>
+          </Button>
+          <Button x:Name="ReinstallButton" Classes="primary" Command="{Binding ReinstallCommand}" IsVisible="{Binding ShowReinstall}"
+                  ToolTip.Tip="{Binding ReinstallReason}" ToolTip.ShowOnDisabled="True">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{x:Static r:Strings.Card_Reinstall}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="mono" FontSize="13" Text="→" VerticalAlignment="Center" />
+            </Grid>
+          </Button>
+          <Button x:Name="ChangeVersionButton" Classes="primary" Command="{Binding ChangeVersionCommand}" IsVisible="{Binding ShowChangeVersion}"
+                  ToolTip.Tip="{Binding ChangeVersionReason}" ToolTip.ShowOnDisabled="True">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{x:Static r:Strings.Lc_ChangeVersion}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="mono" FontSize="13" Text="→" VerticalAlignment="Center" />
+            </Grid>
+          </Button>
+        </Panel>
+        <!-- 0.4.19 (FR-32a): почему не ставится и какая версия подходит. -->
+        <StackPanel Spacing="4" IsVisible="{Binding BlockedReason, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <SelectableTextBlock x:Name="BlockedReason" FontSize="12" TextWrapping="Wrap" Text="{Binding BlockedReason}" />
+          <Button x:Name="SuitableLink" Height="32" HorizontalAlignment="Left" Padding="0" BorderThickness="0" Background="Transparent"
+                  Command="{Binding SelectSuitableCommand}" IsVisible="{Binding SuitableText, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock FontSize="12" Text="{Binding SuitableText}" TextDecorations="Underline" TextWrapping="Wrap" />
+          </Button>
+          <Button x:Name="CheckOlderButton" Content="{x:Static r:Strings.Fit_CheckOlder}" Command="{Binding CheckOlderCommand}" IsVisible="{Binding CanCheckOlder}" />
+          <SelectableTextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding OlderText}"
+                               IsVisible="{Binding OlderText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+        <TextBlock x:Name="CheckingFile" Classes="muted" FontSize="12" Text="{x:Static r:Strings.Fit_CheckingFile}" IsVisible="{Binding IsCheckingFile}" />
+        <Grid ColumnDefinitions="*,8,*,8,*">
+          <Button Grid.Column="0" x:Name="CardPinButton" Content="{Binding PinButtonText}" Command="{Binding TogglePinCommand}"
+                  ToolTip.Tip="{Binding PinReason}" ToolTip.ShowOnDisabled="True" />
+          <Button Grid.Column="2" x:Name="DownloadButton" Content="{x:Static r:Strings.Card_Download}" Command="{Binding DownloadSelectedCommand}"
+                  ToolTip.Tip="{Binding DownloadReason}" ToolTip.ShowOnDisabled="True" />
+          <Button Grid.Column="4" x:Name="UninstallButton" Content="{x:Static r:Strings.Un_Button}" Command="{Binding UninstallCommand}"
+                  ToolTip.Tip="{Binding UninstallReason}" ToolTip.ShowOnDisabled="True" />
+        </Grid>
+      </StackPanel>
+
+      <SelectableTextBlock x:Name="InstallMessageText" Text="{Binding InstallMessage}" TextWrapping="Wrap" FontSize="12"
+                           IsVisible="{Binding InstallMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <SelectableTextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Card_InstallFromDownloads}" TextWrapping="Wrap" IsVisible="{Binding CanInstallFromDownloads}" />
+      <SelectableTextBlock Classes="muted" FontSize="12" Text="{Binding DownloadMessage}" TextWrapping="Wrap"
+                           IsVisible="{Binding DownloadMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+
+    <ScrollViewer x:Name="CardScroll" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="CardContent" Spacing="16" Margin="0,0,8,0">
+
+        <!-- FR-110h (10): первая строка — статус совместимости с выбранной Rhino (точка 8 px + Plex Mono 11 ЗАГЛАВНЫМИ цветом
+             статуса); ★ «В избранном» — справа в той же строке. -->
+        <Grid ColumnDefinitions="*,Auto">
+          <Grid x:Name="CardStatusLine" ColumnDefinitions="Auto,6,*" VerticalAlignment="Center"
+                      IsVisible="{Binding StatusLine, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Ellipse Classes="dot" Classes.native="{Binding FitNative}" Classes.backward="{Binding FitBackward}"
+                     Classes.incompatible="{Binding FitIncompatible}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" x:Name="CardStatusText" Classes="statusLine" Classes.native="{Binding FitNative}" Classes.backward="{Binding FitBackward}"
+                       Classes.incompatible="{Binding FitIncompatible}" Text="{Binding StatusLine}" TextWrapping="Wrap" />
+          </Grid>
+          <Button Grid.Column="1" Classes="link" MinHeight="32" Command="{Binding ToggleFavoriteCommand}" IsVisible="{Binding CanFavorite}"
+                  ToolTip.Tip="{x:Static r:Strings.Fav_Tip}">
+            <TextBlock Classes="caption" Foreground="{DynamicResource Text}" Text="{Binding FavoriteText}" />
+          </Button>
+        </Grid>
+
+        <!-- Название 40 (Inter 700, межбуквенный −0.03em), автор и описание. -->
+        <StackPanel Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <v:PackageIconView x:Name="CardIcon" Width="40" Height="40" DataContext="{Binding Item.Icon}" VerticalAlignment="Center" />
+            <SelectableTextBlock Text="{Binding Item.Name}" FontSize="40" FontWeight="Bold" LetterSpacing="-1.2" LineHeight="44" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </StackPanel>
+          <!-- FR-30b: тип плагина — по файлам версии, без выполнения кода. -->
+          <SelectableTextBlock x:Name="PluginType" FontSize="14" FontWeight="SemiBold" Text="{Binding PluginTypeText}"
+                               IsVisible="{Binding PluginTypeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <!-- 0.4.18: сборки только под старую среду .NET, а Rhino на .NET 10. -->
+          <SelectableTextBlock x:Name="RuntimeNote" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Rust}" Text="{Binding RuntimeText}"
+                               IsVisible="{Binding RuntimeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <SelectableTextBlock Classes="muted" FontSize="14" Text="{Binding Item.Authors}" TextWrapping="Wrap" />
+          <SelectableTextBlock Classes="muted" FontSize="14" LineHeight="21" Text="{Binding Item.Entry.Package.Description}" TextWrapping="Wrap" />
+          <!-- 0.4.19 (FR-32a): файл новее Rhino; обновление не для этого Rhino; то же имя, но другая сборка. -->
+          <SelectableTextBlock x:Name="FitWarning" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Rust}" Text="{Binding FitWarning}"
+                               IsVisible="{Binding FitWarning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <SelectableTextBlock x:Name="UpdateBlocked" FontSize="12" TextWrapping="Wrap" Text="{Binding UpdateBlockedText}"
+                               IsVisible="{Binding UpdateBlockedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <WrapPanel ItemSpacing="8" IsVisible="{Binding IsGh2Off}">
+            <TextBlock x:Name="Gh2Off" FontSize="12" Text="{x:Static r:Strings.Gh2_IsOff}" VerticalAlignment="Center" />
+            <Button x:Name="EnableGh2" Classes="link" MinHeight="0" Padding="0" Command="{Binding EnableGh2Command}" IsVisible="{Binding CanEnableGh2}">
+              <TextBlock FontSize="12" Text="{x:Static r:Strings.Sw_Enable}" TextDecorations="Underline" />
+            </Button>
+          </WrapPanel>
+          <SelectableTextBlock x:Name="SameName" FontSize="12" TextWrapping="Wrap" Text="{Binding SameNameText}"
+                               IsVisible="{Binding SameNameText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <SelectableTextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Cat_MacOnlyBadge}" IsVisible="{Binding Item.IsMacOnly}" />
+        </StackPanel>
+
+        <!-- Строка из трёх цифр между линиями LineStrong. -->
+        <Border BorderBrush="{DynamicResource LineStrong}" BorderThickness="0,1">
+          <Grid ColumnDefinitions="*,*,*">
+            <StackPanel Grid.Column="0" Spacing="4" Margin="0,12,12,12">
+              <SelectableTextBlock x:Name="StatVersion" Classes="mono" FontSize="18" FontWeight="Medium" Text="{Binding StatVersion}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatVersion}" />
+              <SelectableTextBlock Classes="muted" FontSize="12" Text="{Binding StatVersionLabel}" />
+            </StackPanel>
+            <Border Grid.Column="1" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="12">
+              <StackPanel Spacing="4">
+                <SelectableTextBlock Classes="mono" FontSize="18" FontWeight="Medium" Text="{Binding StatDownloads}" />
+                <SelectableTextBlock Classes="muted" FontSize="12" Text="{Binding StatDownloadsLabel}" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="12">
+              <StackPanel Spacing="4">
+                <SelectableTextBlock x:Name="StatCompat" Classes="mono" FontSize="13" LineHeight="18" FontWeight="Medium" Text="{Binding StatCompat}" TextWrapping="Wrap" />
+                <SelectableTextBlock Classes="muted" FontSize="12" Text="{Binding StatCompatLabel}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Border>
+
+        <!-- Пронумерованные характеристики (FR-30). -->
+        <StackPanel>
+          <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="n" Text="01" /><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Cat_Authors}" /><SelectableTextBlock Classes="v" Text="{Binding Item.Authors}" /></DockPanel></Border>
+          <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="n" Text="02" /><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_Owners}" /><SelectableTextBlock Classes="v" Text="{Binding Owners}" /></DockPanel></Border>
+          <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="n" Text="03" /><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Cat_VersionForTarget}" /><SelectableTextBlock Classes="v" Text="{Binding TargetVersionText}" /></DockPanel></Border>
+          <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="n" Text="04" /><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_Downloads}" /><SelectableTextBlock Classes="v" Text="{Binding Downloads}" /></DockPanel></Border>
+          <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="n" Text="05" /><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Cat_Updated}" /><SelectableTextBlock Classes="v" Text="{Binding Item.Entry.UpdatedAt, StringFormat={}{0:dd.MM.yyyy}}" /></DockPanel></Border>
+          <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="n" Text="06" /><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Cat_Created}" /><SelectableTextBlock Classes="v" Text="{Binding Item.Entry.Package.CreatedAt, StringFormat={}{0:dd.MM.yyyy}}" /></DockPanel></Border>
+          <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="n" Text="07" /><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Cat_Keywords}" /><SelectableTextBlock Classes="v" Text="{Binding Item.Entry.Package.Keywords}" /></DockPanel></Border>
+          <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="n" Text="08" /><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_Dependencies}" /><SelectableTextBlock Classes="v" Text="{Binding Dependencies}" /></DockPanel></Border>
+          <Border Classes="specRow">
+            <DockPanel>
+              <SelectableTextBlock Classes="n" Text="09" />
+              <SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_Homepage}" />
+              <Panel>
+                <!-- FR-30: несколько адресов — каждый на своей строке; e-mail и прочее — текстом. -->
+                <ItemsControl x:Name="HomepageParts" ItemsSource="{Binding HomepageParts}" IsVisible="{Binding HasHomepage}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="cat:UrlPart">
+                      <Panel>
+                        <Button Classes="link" MinHeight="0" IsVisible="{Binding IsLink}" ToolTip.Tip="{Binding Text}"
+                                Command="{Binding $parent[ItemsControl].((vm:PackageCardViewModel)DataContext).OpenHomepageCommand}" CommandParameter="{Binding Text}">
+                          <TextBlock Classes="mono" FontSize="12" Text="{Binding Text}" TextDecorations="Underline" TextTrimming="CharacterEllipsis" />
+                        </Button>
+                        <SelectableTextBlock Classes="mono" FontSize="12" Text="{Binding Text}" IsVisible="{Binding !IsLink}" TextWrapping="Wrap" />
+                      </Panel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <SelectableTextBlock Classes="v" Text="{x:Static r:Strings.Card_NoHomepage}" IsVisible="{Binding !HasHomepage}" />
+              </Panel>
+            </DockPanel>
+          </Border>
+          <!-- FR-100a: страница пакета на сайте сообщества rhinopackages.github.io. -->
+          <Button x:Name="RhinoPackagesCardLink" Classes="link" MinHeight="0" Margin="0,6,0,0" Command="{Binding OpenRhinoPackagesCommand}"
+                  IsVisible="{Binding HasRhinoPackagesPage}" ToolTip.Tip="rhinopackages.github.io">
+            <TextBlock Classes="mono" FontSize="12" Text="RhinoPackages ↗" TextDecorations="Underline" />
+          </Button>
+        </StackPanel>
+
+        <SelectableTextBlock x:Name="LoadingText" Classes="muted" Text="{Binding LoadingText}" TextWrapping="Wrap" IsVisible="{Binding IsLoading}" />
+        <SelectableTextBlock Classes="muted" Text="{Binding LoadMessage}" TextWrapping="Wrap"
+                             IsVisible="{Binding LoadMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button x:Name="RetryLoadButton" Content="{x:Static r:Strings.Dl_Retry}" Command="{Binding RetryLoadCommand}" IsVisible="{Binding LoadFailed}" HorizontalAlignment="Left" />
+
+        <!-- «СПИСОК ВЕРСИЙ» (FR-30): выпадающий список со статусом для цели. -->
+        <StackPanel Spacing="8">
+          <TextBlock Classes="caption" Text="{Binding Source={x:Static r:Strings.Card_VersionList}, Converter={StaticResource Upper}}" />
+          <ComboBox x:Name="Versions" Classes="mono" ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}" HorizontalAlignment="Stretch"
+                    MaxDropDownHeight="360">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:VersionRowViewModel">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Version}" FontWeight="Medium" />
+                    <TextBlock Classes="muted" FontSize="11" Text="{Binding Date}" VerticalAlignment="Center" />
+                    <TextBlock Classes="muted" FontSize="11" Text="{x:Static r:Strings.Cat_Prerelease}" IsVisible="{Binding IsPrerelease}" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" ToolTip.Tip="{Binding StatusTip}">
+                    <Ellipse Classes="dot" Classes.native="{Binding IsNative}" Classes.backward="{Binding IsBackward}" Classes.incompatible="{Binding IsIncompatible}" />
+                    <TextBlock Classes="muted" FontSize="11" Text="{Binding StatusText}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+
+        <!-- Дистрибутивы выбранной версии; «будет установлен» / «установлен» — по 17.6. -->
+        <StackPanel Spacing="4" IsVisible="{Binding DistributionsTitle, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <SelectableTextBlock Classes="caption" Text="{Binding DistributionsTitle, Converter={StaticResource Upper}}" />
+          <ItemsControl ItemsSource="{Binding SelectedVersion.Distributions, FallbackValue={x:Null}}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DistributionRowViewModel">
+                <Border Classes="specRow">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2">
+                      <SelectableTextBlock Text="{Binding Tag}" TextWrapping="Wrap" />
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Classes="badge native" IsVisible="{Binding ShowBest}">
+                          <SelectableTextBlock Text="{Binding BestText}" />
+                        </Border>
+                        <Border Classes="badge incompatible" IsVisible="{Binding IsGone}">
+                          <SelectableTextBlock Text="{x:Static r:Strings.Card_FileGoneBadge}" />
+                        </Border>
+                      </StackPanel>
+                      <SelectableTextBlock Classes="muted" FontSize="11" Text="{Binding Filename}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Filename}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top" ToolTip.Tip="{Binding StatusTip}">
+                      <Ellipse Classes="dot" Classes.native="{Binding IsNative}" Classes.backward="{Binding IsBackward}" Classes.incompatible="{Binding IsIncompatible}" />
+                      <SelectableTextBlock Classes="muted" FontSize="11" Text="{Binding StatusText}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- Инспекция архива частичным чтением (FR-31, FR-36b). -->
+        <StackPanel Spacing="4">
+          <TextBlock Classes="caption" Text="{Binding Source={x:Static r:Strings.Card_Contents}, Converter={StaticResource Upper}}" />
+          <!-- FR-36c: частичное чтение .yak — только по кнопке (или настройке «автоматически»). -->
+          <Button x:Name="ShowArchiveButton" Content="{x:Static r:Strings.Card_ShowArchive}" Command="{Binding ShowArchiveCommand}"
+                  IsVisible="{Binding CanShowArchive}" HorizontalAlignment="Left" />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsInspecting}">
+            <ProgressBar IsIndeterminate="True" Width="60" MinWidth="60" Foreground="{DynamicResource Accent}" />
+            <SelectableTextBlock Classes="muted" Text="{x:Static r:Strings.Card_Inspecting}" />
+          </StackPanel>
+          <SelectableTextBlock Classes="error" Text="{Binding InspectionError}" TextWrapping="Wrap"
+                               IsVisible="{Binding InspectionError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <StackPanel x:Name="InspectionGrid" IsVisible="{Binding HasInspection}">
+            <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_ContentKind}" /><SelectableTextBlock Classes="v" Text="{Binding ContentKindText}" /></DockPanel></Border>
+            <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_Frameworks}" /><SelectableTextBlock Classes="v" Text="{Binding FrameworksText}" /></DockPanel></Border>
+            <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_RhinoPlugins}" /><SelectableTextBlock Classes="v" Text="{Binding RhinoPluginsText}" /></DockPanel></Border>
+            <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_GhAssemblies}" /><SelectableTextBlock Classes="v" Text="{Binding GhAssembliesText}" /></DockPanel></Border>
+            <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_GhUserObjects}" /><SelectableTextBlock Classes="v" x:Name="GhUserObjectsText" Text="{Binding GhUserObjectsText}" /></DockPanel></Border>
+            <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_GhDefinitions}" /><SelectableTextBlock Classes="v" Text="{Binding GhDefinitionsText}" /></DockPanel></Border>
+            <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_Files}" /><SelectableTextBlock Classes="v" Text="{Binding Inspection.Entries.Count, FallbackValue=''}" /></DockPanel></Border>
+            <Border Classes="specRow"><DockPanel><SelectableTextBlock Classes="k" Text="{x:Static r:Strings.Card_ArchiveSize}" /><SelectableTextBlock Classes="v" Text="{Binding ArchiveSizeText}" /></DockPanel></Border>
+          </StackPanel>
+          <SelectableTextBlock Classes="muted" FontSize="12" Text="{Binding ManifestProblem}" TextWrapping="Wrap"
+                               IsVisible="{Binding ManifestProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <SelectableTextBlock Classes="error" Text="{Binding UnsafeText}" TextWrapping="Wrap"
+                               IsVisible="{Binding UnsafeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
       </StackPanel>
-
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <Border Classes="badge" Classes.native="{Binding Item.IsNative}" Classes.backward="{Binding Item.IsBackward}"
-                Classes.unrestricted="{Binding Item.IsUnrestricted}" Classes.incompatible="{Binding Item.IsIncompatible}"
-                Classes.unknown="{Binding Item.IsUnknown}" Classes.pending="{Binding Item.IsPending}"
-                IsVisible="{Binding Item.StatusText, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <SelectableTextBlock Text="{Binding Item.StatusText}" />
-        </Border>
-        <Border Classes="badge mac" IsVisible="{Binding Item.IsMacOnly}">
-          <SelectableTextBlock Text="{x:Static r:Strings.Cat_MacOnlyBadge}" />
-        </Border>
-      </StackPanel>
-      <SelectableTextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Status_BackwardHint}" TextWrapping="Wrap" IsVisible="{Binding Item.IsBackward}" />
-
-      <SelectableTextBlock Text="{Binding Item.Entry.Package.Description}" TextWrapping="Wrap" Margin="0,4,0,0" />
-
-      <!-- Ссылки (FR-33). -->
-      <StackPanel Orientation="Horizontal" Spacing="12">
-        <Button x:Name="HomepageButton" Content="{x:Static r:Strings.Card_Homepage}" Command="{Binding OpenHomepageCommand}"
-                IsVisible="{Binding HasHomepage}" ToolTip.Tip="{Binding HomepageUrl}" Padding="10,3" />
-        <SelectableTextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Card_NoHomepage}" IsVisible="{Binding !HasHomepage}" VerticalAlignment="Center" />
-      </StackPanel>
-
-      <!-- Сведения (FR-30). -->
-      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,6,0,0">
-        <SelectableTextBlock Grid.Row="0" Classes="label" Text="{x:Static r:Strings.Card_Owners}" />
-        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Owners}" TextWrapping="Wrap" />
-        <SelectableTextBlock Grid.Row="1" Classes="label" Text="{x:Static r:Strings.Card_Downloads}" />
-        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Downloads}" TextWrapping="Wrap" />
-        <SelectableTextBlock Grid.Row="2" Classes="label" Text="{x:Static r:Strings.Cat_Updated}" />
-        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Item.Entry.UpdatedAt, StringFormat={}{0:dd.MM.yyyy}}" />
-        <SelectableTextBlock Grid.Row="3" Classes="label" Text="{x:Static r:Strings.Cat_Created}" />
-        <SelectableTextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Item.Entry.Package.CreatedAt, StringFormat={}{0:dd.MM.yyyy}}" />
-        <SelectableTextBlock Grid.Row="4" Classes="label" Text="{x:Static r:Strings.Cat_Keywords}" />
-        <SelectableTextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Item.Entry.Package.Keywords}" TextWrapping="Wrap" />
-        <SelectableTextBlock Grid.Row="5" Classes="label" Text="{x:Static r:Strings.Card_Dependencies}" />
-        <SelectableTextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Dependencies}" TextWrapping="Wrap" />
-        <SelectableTextBlock Grid.Row="6" Classes="label" Text="{x:Static r:Strings.Cat_VersionForTarget}" />
-        <SelectableTextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Item.Version}" />
-      </Grid>
-
-      <SelectableTextBlock Classes="muted" Text="{x:Static r:Strings.Card_Loading}" IsVisible="{Binding IsLoading}" />
-      <SelectableTextBlock Classes="muted" Text="{Binding LoadMessage}" TextWrapping="Wrap"
-                 IsVisible="{Binding LoadMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-
-      <!-- «Список версий» со статусом для цели (FR-30): выпадающий список, строки — как у прежнего раздела «Версии». -->
-      <TextBlock Classes="section" Text="{x:Static r:Strings.Card_VersionList}" />
-      <ComboBox x:Name="Versions" ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}" HorizontalAlignment="Stretch"
-                MaxDropDownHeight="360">
-        <ComboBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:VersionRowViewModel">
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{Binding Version}" FontWeight="SemiBold" />
-                <TextBlock Classes="muted" FontSize="12" Text="{Binding Date}" VerticalAlignment="Center" />
-                <Border Classes="badge prerelease" IsVisible="{Binding IsPrerelease}">
-                  <TextBlock Text="{x:Static r:Strings.Cat_Prerelease}" />
-                </Border>
-              </StackPanel>
-              <Border Grid.Column="1" Classes="badge" Classes.native="{Binding IsNative}" Classes.backward="{Binding IsBackward}"
-                      Classes.unrestricted="{Binding IsUnrestricted}" Classes.incompatible="{Binding IsIncompatible}"
-                      Classes.unknown="{Binding IsUnknown}"
-                      IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Text="{Binding StatusText}" />
-              </Border>
-            </Grid>
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-
-      <!-- Дистрибутивы выбранной версии; «будет установлен» — по 17.6. -->
-      <SelectableTextBlock Classes="section" Text="{Binding DistributionsTitle}" IsVisible="{Binding DistributionsTitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <ItemsControl ItemsSource="{Binding SelectedVersion.Distributions, FallbackValue={x:Null}}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:DistributionRowViewModel">
-            <Grid ColumnDefinitions="*,Auto" Margin="0,2">
-              <StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <SelectableTextBlock Text="{Binding Tag}" FontFamily="Consolas,Menlo,monospace" />
-                  <Border Classes="badge native" IsVisible="{Binding IsBest}">
-                    <SelectableTextBlock Text="{x:Static r:Strings.Card_BestDistribution}" />
-                  </Border>
-                  <Border Classes="badge incompatible" IsVisible="{Binding IsGone}">
-                    <SelectableTextBlock Text="{x:Static r:Strings.Card_FileGoneBadge}" />
-                  </Border>
-                </StackPanel>
-                <SelectableTextBlock Classes="muted" FontSize="11" Text="{Binding Filename}" TextTrimming="CharacterEllipsis" />
-              </StackPanel>
-              <Border Grid.Column="1" Classes="badge" Classes.native="{Binding IsNative}" Classes.backward="{Binding IsBackward}"
-                      Classes.unrestricted="{Binding IsUnrestricted}" Classes.incompatible="{Binding IsIncompatible}"
-                      Classes.unknown="{Binding IsUnknown}" VerticalAlignment="Top"
-                      IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <SelectableTextBlock Text="{Binding StatusText}" />
-              </Border>
-            </Grid>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-
-      <!-- Инспекция архива частичным чтением (FR-31, FR-36b). -->
-      <SelectableTextBlock Classes="section" Text="{x:Static r:Strings.Card_Contents}" />
-      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsInspecting}">
-        <ProgressBar IsIndeterminate="True" Width="60" MinWidth="60" />
-        <SelectableTextBlock Classes="muted" Text="{x:Static r:Strings.Card_Inspecting}" />
-      </StackPanel>
-      <SelectableTextBlock Foreground="{DynamicResource StatusIncompatibleFg}" Text="{Binding InspectionError}" TextWrapping="Wrap"
-                 IsVisible="{Binding InspectionError, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <Grid x:Name="InspectionGrid" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" IsVisible="{Binding HasInspection}">
-        <SelectableTextBlock Grid.Row="0" Classes="label" Text="{x:Static r:Strings.Card_ContentKind}" />
-        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ContentKindText}" />
-        <SelectableTextBlock Grid.Row="1" Classes="label" Text="{x:Static r:Strings.Card_Frameworks}" />
-        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding FrameworksText}" />
-        <SelectableTextBlock Grid.Row="2" Classes="label" Text="{x:Static r:Strings.Card_RhinoPlugins}" />
-        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="{Binding RhinoPluginsText}" TextWrapping="Wrap" />
-        <SelectableTextBlock Grid.Row="3" Classes="label" Text="{x:Static r:Strings.Card_GhAssemblies}" />
-        <SelectableTextBlock Grid.Row="3" Grid.Column="1" Text="{Binding GhAssembliesText}" TextWrapping="Wrap" />
-        <SelectableTextBlock Grid.Row="4" Classes="label" Text="{x:Static r:Strings.Card_GhUserObjects}" />
-        <SelectableTextBlock Grid.Row="4" Grid.Column="1" x:Name="GhUserObjectsText" Text="{Binding GhUserObjectsText}" TextWrapping="Wrap" />
-        <SelectableTextBlock Grid.Row="5" Classes="label" Text="{x:Static r:Strings.Card_GhDefinitions}" />
-        <SelectableTextBlock Grid.Row="5" Grid.Column="1" Text="{Binding GhDefinitionsText}" TextWrapping="Wrap" />
-        <SelectableTextBlock Grid.Row="6" Classes="label" Text="{x:Static r:Strings.Card_Files}" />
-        <SelectableTextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Inspection.Entries.Count, FallbackValue=''}" />
-        <SelectableTextBlock Grid.Row="7" Classes="label" Text="{x:Static r:Strings.Card_ArchiveSize}" />
-        <SelectableTextBlock Grid.Row="7" Grid.Column="1" Text="{Binding ArchiveSizeText}" TextWrapping="Wrap" />
-      </Grid>
-      <SelectableTextBlock Classes="muted" FontSize="12" Text="{Binding ManifestProblem}" TextWrapping="Wrap"
-                 IsVisible="{Binding ManifestProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <SelectableTextBlock Foreground="{DynamicResource StatusIncompatibleFg}" Text="{Binding UnsafeText}" TextWrapping="Wrap"
-                 IsVisible="{Binding UnsafeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-
-      <!-- Установить (AD-03, FR-50), скачать (FR-36). -->
-      <WrapPanel Margin="0,12,0,0">
-        <Button x:Name="InstallButton" Classes="accent" Content="{x:Static r:Strings.Card_Install}" Command="{Binding InstallCommand}"
-                ToolTip.Tip="{x:Static r:Strings.Card_InstallTargetHint}" Margin="0,0,8,6" />
-        <Button x:Name="ChangeVersionButton" Content="{x:Static r:Strings.Lc_ChangeVersion}" Command="{Binding ChangeVersionCommand}" Margin="0,0,8,6" />
-        <Button x:Name="CardPinButton" Content="{Binding PinButtonText}" Command="{Binding TogglePinCommand}" Margin="0,0,8,6" />
-        <Button x:Name="UninstallButton" Content="{x:Static r:Strings.Un_Button}" Command="{Binding UninstallCommand}" Margin="0,0,8,6" />
-        <Button x:Name="DownloadButton" Content="{x:Static r:Strings.Card_Download}" Command="{Binding DownloadSelectedCommand}" Margin="0,0,8,6" />
-        <Button x:Name="DownloadAllButton" Content="{x:Static r:Strings.Card_DownloadAll}" Command="{Binding DownloadAllCommand}" Margin="0,0,8,6" />
-      </WrapPanel>
-      <SelectableTextBlock x:Name="InstallMessageText" Text="{Binding InstallMessage}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,4"
-                 IsVisible="{Binding InstallMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <SelectableTextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Card_InstallFromDownloads}" TextWrapping="Wrap" IsVisible="{Binding CanInstallFromDownloads}" />
-      <SelectableTextBlock Classes="update" FontSize="12" Text="{Binding DownloadMessage}" TextWrapping="Wrap"
-                 IsVisible="{Binding DownloadMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-    </StackPanel>
-  </ScrollViewer>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

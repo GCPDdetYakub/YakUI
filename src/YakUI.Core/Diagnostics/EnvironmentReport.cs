@@ -113,6 +113,23 @@ public static class EnvironmentReport
         _ => "указан вручную",
     };
 
+    /// <summary>
+    /// Полный отчёт FR-06 — тот же, что выводит <c>YakUI.Cli env</c>: <see cref="Build"/> и раздел ОВ-19
+    /// (галочка Rhino «Automatically update packages when Rhino starts», 21.5).
+    /// </summary>
+    public static string BuildFull(
+        IReadOnlyList<RhinoTarget> targets,
+        IReadOnlyList<YakTool> tools,
+        Func<int, YakTool?> selectFor,
+        IPlatformPaths paths,
+        AppSettings settings,
+        RhinoAutoUpdateReader autoUpdate,
+        DateTimeOffset now) =>
+        Build(targets, tools, selectFor, paths, settings, now)
+        + Environment.NewLine + "Автообновление пакетов Rhino (ОВ-19)" + Environment.NewLine
+        + string.Concat(targets.Select(t => string.Create(CultureInfo.InvariantCulture,
+            $"  Rhino {t.Major}: {autoUpdate.Read(t.Major) switch { AutoUpdateState.Enabled => "включено", AutoUpdateState.Disabled => "выключено", _ => "нет такой настройки" }}{Environment.NewLine}")));
+
     private static string SignatureText(YakTool t) => t.Trust switch
     {
         YakTrust.SignedByMcNeel => $"McNeel, действительна ({t.Signature.Publisher})",

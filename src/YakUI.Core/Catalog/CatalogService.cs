@@ -86,6 +86,30 @@ public sealed class CatalogService
     }
 
     /// <summary>
+    /// Версии из кэша без сети (карточка показывает их сразу); <c>IsFresh</c> — в индексе пакет не менялся. null — в кэше нет.
+    /// </summary>
+    public (CatalogResult<IReadOnlyList<PackageVersionInfo>> Result, bool IsFresh)? TryReadCached(string name)
+    {
+        if (ReadVersions(name) is not { } c)
+            return null;
+        var index = ReadIndexUpdatedAt(name);
+        return (new(c.Versions, c.FetchedAt, IsOffline: false), index is not null && c.UpdatedAt == index);
+    }
+
+    /// <summary>Версии открытой карточки: вне очереди обхода, одна попытка. Ошибка — исключением, без подмены кэшем.</summary>
+    public async Task<IReadOnlyList<PackageVersionInfo>> FetchVersionsNowAsync(string name, CancellationToken ct = default)
+    {
+        var indexUpdatedAt = ReadIndexUpdatedAt(name);
+        var versions = await _api.GetVersionsNowAsync(name, ct).ConfigureAwait(false);
+        WriteVersions(name, indexUpdatedAt, versions, _time.GetUtcNow());
+        return versions;
+    }
+
+    /// <summary>Одна версия пакета с сервера; в кэш не пишется (список неполный).</summary>
+    public Task<PackageVersionInfo> FetchVersionAsync(string name, string version, CancellationToken ct = default) =>
+        _api.GetVersionAsync(name, version, ct);
+
+    /// <summary>
     /// Пакеты индекса, версии которых не закэшированы или устарели (<c>updated_at</c> изменился).
     /// Для них совместимость «уточняется» (FR-21); по этому же списку краулер продолжает работу после перезапуска.
     /// </summary>
@@ -155,6 +179,16 @@ public sealed class CatalogService
         return (IReadOnlyList<RhinoRelease>)result.Order().ToList();
     });
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _failures = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Пакет не уточнён в этом обходе (FR-21): причина — в подсказке; до следующего обновления каталога.</summary>
+    public void RecordFailure(string name, string reason) => _failures[name] = reason;
+
+    /// <summary>Перед новым обходом: все «не удалось уточнить» перепроверяются.</summary>
+    public void ClearFailures() => _failures.Clear();
+
+    public string? FailureOf(string name) => _failures.TryGetValue(name, out var r) ? r : null;
+
     /// <summary>Сводка кэша: пакетов в индексе, с загруженными версиями, дистрибутивов.</summary>
     public (int Packages, int WithVersions, int Distributions) GetCacheStats() => _db.WithConnection(c =>
     {
@@ -167,6 +201,20 @@ public sealed class CatalogService
         using var r = cmd.ExecuteReader();
         r.Read();
         return (r.GetInt32(0), r.GetInt32(1), r.GetInt32(2));
+    });
+
+    /// <summary>Имена файлов дистрибутивов версии из кэша (без сети); пусто — версии нет в кэше.</summary>
+    public IReadOnlyList<string> CachedFilenames(string name, string version) => _db.WithConnection(c =>
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT filename FROM catalog_distributions WHERE name = $n COLLATE NOCASE AND version = $v AND filename IS NOT NULL;";
+        cmd.Parameters.AddWithValue("$n", name);
+        cmd.Parameters.AddWithValue("$v", version);
+        using var r = cmd.ExecuteReader();
+        var list = new List<string>();
+        while (r.Read())
+            list.Add(r.GetString(0));
+        return (IReadOnlyList<string>)list;
     });
 
     public DateTimeOffset? IndexFetchedAt => ReadIndexFetchedAt();
@@ -243,7 +291,11 @@ public sealed class CatalogService
                 var vs = versions.TryGetValue(s.Name, out var byVersion)
                     ? byVersion.Select(kv => new CatalogVersion(kv.Key, Versioning.PackageVersion.TryParse(kv.Key, out var pv) ? pv : null, kv.Value.Pre, kv.Value.Tags, kv.Value.Created, kv.Value.Files)).ToList()
                     : [];
-                packages.Add(new CatalogPackage(s, i.Desc, i.Keywords, i.Authors, i.Home, i.Icon, i.Created, i.Month, vs, !fresh.Contains(s.Name), i.FallbackIcon));
+                var pendingNow = !fresh.Contains(s.Name);
+                packages.Add(new CatalogPackage(s, i.Desc, i.Keywords, i.Authors, i.Home, i.Icon, i.Created, i.Month, vs, pendingNow, i.FallbackIcon)
+                {
+                    FailReason = pendingNow ? FailureOf(s.Name) : null,
+                });
             }
         }
 

@@ -23,6 +23,9 @@ public enum IconSource
 
     /// <summary>Файл иконки в папке установленной версии.</summary>
     Installed,
+
+    /// <summary>Эндпоинт сервера <c>/versions/{name}/{version}/_icon</c> (FR-34d, шаг 1а).</summary>
+    ServerIcon,
 }
 
 /// <summary>Иконка установленного пакета: папка версии, поля icon/icon_url локального манифеста, запрос каталога.</summary>
@@ -43,6 +46,8 @@ public sealed record IconResult(string? FilePath, IconSource Source, PackageCont
 /// <summary>
 /// Иконки пакетов каталога (FR-34…FR-34c). Порядок:
 /// (1) <c>icon_url</c> последней версии из API;
+/// (1а) эндпоинт сервера <c>/versions/{name}/{version}/_icon</c> (PNG; 204 — иконки нет): отдаёт и <c>icon_url</c> из
+///     манифеста в архиве — без частичного чтения;
 /// (2) <c>.yak</c>, уже лежащий в папке загрузок, — без сети;
 /// (3) частичное чтение <c>.yak</c> (FR-36b): файл из поля <c>icon</c> манифеста, иначе картинка в корне архива
 ///     (<c>icon.*</c> → имя с «icon»/«logo» → единственная картинка в корне), иначе <c>icon_url</c> из манифеста;
@@ -90,11 +95,14 @@ public sealed class IconService : IDisposable
         _time = time ?? TimeProvider.System;
         _scaler = scaler;
         _http = handler is null
-            ? new HttpClient(Net.SwitchableProxy.CreateHandler(DecompressionMethods.All))
+            ? new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All })
             : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromSeconds(30);
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("YakUI", AppInfo.Version));
     }
+
+    /// <summary>Адрес сервера Yak для эндпоинта <c>_icon</c> (FR-34d); null — шаг пропускается.</summary>
+    public string? ServerBaseUrl { get; init; }
 
     /// <summary>Порог полной загрузки .yak без Range (FR-34, настраивается).</summary>
     public long MaxFullDownload { get; init; } = 5 * 1024 * 1024;
@@ -167,6 +175,11 @@ public sealed class IconService : IDisposable
         // (1) icon_url последней версии из API.
         if (await TryUrlAsync(request, request.IconUrl, "icon_url", ct).ConfigureAwait(false) is { } fromUrl)
             return Save(request, fromUrl, IconSource.IconUrl, kind);
+
+        // (1а) эндпоинт сервера _icon: один лёгкий запрос вместо частичного чтения архива (204 — иконки нет).
+        if (ServerIconUrl(request) is { } serverIcon
+            && await TryUrlAsync(request, serverIcon, "_icon сервера", ct).ConfigureAwait(false) is { } fromServer)
+            return Save(request, fromServer, IconSource.ServerIcon, kind);
 
         // (2) .yak уже в папке загрузок — без сети.
         if (_downloadsDirectory is not null && request.YakFilename is { } fn && SafeFileName(fn) is { } safe
@@ -272,10 +285,26 @@ public sealed class IconService : IDisposable
         return null;
     }
 
+    /// <summary><c>{сервер}/versions/{имя}/{версия}/_icon</c>; null — адрес сервера не задан.</summary>
+    internal string? ServerIconUrl(IconRequest request) =>
+        string.IsNullOrWhiteSpace(ServerBaseUrl) || string.IsNullOrWhiteSpace(request.Version)
+            ? null
+            : $"{ServerBaseUrl.TrimEnd('/')}/versions/{Uri.EscapeDataString(request.Name)}/{Uri.EscapeDataString(request.Version)}/_icon";
+
     private async Task<string?> TryUrlAsync(IconRequest request, string? url, string from, CancellationToken ct)
     {
         if (url is null || !IsHttps(url))
             return null;
+
+        // FR-34c: три известные ссылки «на страницу» → на файл; исходная и итоговая — в журнал.
+        var rewritten = IconUrls.Rewrite(url);
+        if (rewritten != url)
+        {
+            _log?.Info($"Иконка {request.Name}: ссылка {url} переписана на {rewritten}.");
+            _journal?.Write("icon", $"{request.Name} {request.Version}", "url-rewritten", details: new { original = url, rewritten });
+            url = rewritten;
+        }
+
         var bytes = await TryDownloadIconAsync(url, ct).ConfigureAwait(false);
         return bytes is null ? null : Accept(request, bytes, from);
     }
@@ -285,8 +314,8 @@ public sealed class IconService : IDisposable
         try
         {
             using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-                return null;
+            if (!response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.NoContent)
+                return null; // 204 у _icon — иконки нет
             if (response.Content.Headers.ContentLength > IconValidator.MaxBytes)
                 return new byte[IconValidator.MaxBytes + 1]; // отбракуется по размеру без загрузки
 
@@ -426,6 +455,42 @@ public sealed class IconService : IDisposable
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Удалить из кэша иконок папки пакетов, которых нет в индексе сервера (пакет удалён с сервера).
+    /// Трогает только прямые подпапки кэша <c>icons</c>; пустой индекс (офлайн, сбой) — ничего не удаляет.
+    /// </summary>
+    public IReadOnlyList<string> PruneOrphans(IEnumerable<string> indexNames)
+    {
+        var keep = indexNames.Select(SafeSegment).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (keep.Count == 0 || !Directory.Exists(_cacheRoot))
+            return [];
+
+        var removed = new List<string>();
+        foreach (var dir in Directory.EnumerateDirectories(_cacheRoot))
+        {
+            var name = Path.GetFileName(dir);
+            if (keep.Contains(name))
+                continue;
+            try
+            {
+                Directory.Delete(dir, recursive: true);
+                removed.Add(name);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _log?.Warning($"Иконки {name}: папка кэша не удалена ({e.Message}).");
+            }
+        }
+
+        if (removed.Count > 0)
+        {
+            _log?.Info($"Кэш иконок: удалены папки пакетов, которых нет на сервере: {string.Join(", ", removed)}.");
+            _journal?.Write("icons", "prune-orphans", "ok", details: removed);
+        }
+
+        return removed;
     }
 
     private string PackageDir(string name) => Path.Combine(_cacheRoot, SafeSegment(name));

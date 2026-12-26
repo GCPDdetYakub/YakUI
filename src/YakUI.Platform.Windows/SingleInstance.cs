@@ -26,7 +26,7 @@ public sealed partial class SingleInstance : IDisposable
     public event Action? ActivationRequested;
 
     /// <summary>Захватить право быть единственным окном; null — окно уже открыто.</summary>
-    public static SingleInstance? TryAcquire(string dataDirectory)
+    public static SingleInstance? TryAcquire(string dataDirectory, TimeSpan wait = default)
     {
         var (mutexName, eventName) = Names(dataDirectory);
         var mutex = new Mutex(initiallyOwned: true, mutexName, out var createdNew);
@@ -35,7 +35,7 @@ public sealed partial class SingleInstance : IDisposable
             // Mutex мог остаться от аварийно завершённого процесса: тогда он «брошен» и захватывается.
             try
             {
-                if (!mutex.WaitOne(0))
+                if (!mutex.WaitOne(wait))
                 {
                     mutex.Dispose();
                     return null;
@@ -96,10 +96,18 @@ public sealed partial class SingleInstance : IDisposable
         return ($@"Local\YakUI.App.{key}", $@"Local\YakUI.App.Activate.{key}");
     }
 
-    public void Dispose()
+    /// <summary>
+    /// YakUI закрывается: больше не отвечать на «покажи окно» — повторный запуск увидит это и дождётся выхода (0.4.17).
+    /// </summary>
+    public void StopActivation()
     {
         _registration.Unregister(null);
         _activate.Dispose();
+    }
+
+    public void Dispose()
+    {
+        StopActivation();
         try
         {
             _mutex.ReleaseMutex();

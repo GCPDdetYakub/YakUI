@@ -48,5 +48,5 @@ public sealed class WindowsPlatformPaths : IPlatformPaths
 
     public string GrasshopperLibraries { get; }
 
-    public IReadOnlyList<string> ProgramFilesDirectories { get; }
+    public IReadOnlyList<string> ProgramFilesDirectories { get; init; }
 }

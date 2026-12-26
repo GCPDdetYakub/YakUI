@@ -31,6 +31,7 @@ public sealed class PinRegistry
         cmd.Parameters.AddWithValue("$v", version);
         cmd.Parameters.AddWithValue("$at", record.PinnedAt.ToString("O", CultureInfo.InvariantCulture));
         cmd.ExecuteNonQuery();
+        _db.Changed("pins"); // копия вне базы (DurableState)
         return record;
     });
 
@@ -41,6 +42,7 @@ public sealed class PinRegistry
         cmd.Parameters.AddWithValue("$t", targetKey);
         cmd.Parameters.AddWithValue("$n", name);
         cmd.ExecuteNonQuery();
+        _db.Changed("pins"); // копия вне базы (DurableState)
     });
 
     public PinRecord? Find(string targetKey, string name) => ForTarget(targetKey).GetValueOrDefault(name);

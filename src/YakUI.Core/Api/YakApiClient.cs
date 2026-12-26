@@ -38,6 +38,11 @@ public sealed record YakApiOptions
 
     public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Таймаут <c>/versions/{name}</c>: у пакетов с сотнями версий сервер отвечает долго (Keystone — около 30 с, 160 КБ).
+    /// </summary>
+    public TimeSpan VersionsTimeout { get; init; } = TimeSpan.FromSeconds(120);
+
     /// <summary>Разрешить HTTP (только пользовательские серверы; публичный — только HTTPS, NFR-04).</summary>
     public bool AllowInsecure { get; init; }
 }
@@ -70,8 +75,6 @@ public sealed class YakApiClient : IDisposable
         _http = handler is null
             ? new HttpClient(new SocketsHttpHandler
             {
-                Proxy = Net.SwitchableProxy.Shared, // FR-95: режим из «Настроек», без перезапуска
-                UseProxy = true,
                 AutomaticDecompression = DecompressionMethods.All,
                 PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             })
@@ -79,7 +82,7 @@ public sealed class YakApiClient : IDisposable
 
         var baseUri = _options.BaseUri.AbsoluteUri;
         _http.BaseAddress = new Uri(baseUri.EndsWith('/') ? baseUri : baseUri + "/");
-        _http.Timeout = _options.RequestTimeout;
+        _http.Timeout = Timeout.InfiniteTimeSpan; // таймаут — свой, на весь запрос вместе с телом ответа (GetAsync)
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("YakUI", AppInfo.Version));
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
@@ -92,26 +95,43 @@ public sealed class YakApiClient : IDisposable
 
     /// <param name="retryTransient">false — без внутренних повторов: вызывающий (краулер) сам управляет темпом (ОВ-07).</param>
     public Task<IReadOnlyList<PackageVersionInfo>> GetVersionsAsync(string name, CancellationToken ct = default, bool retryTransient = true) =>
-        GetListAsync<PackageVersionInfo>($"versions/{Uri.EscapeDataString(name)}", ct, retryTransient ? _options.MaxRetries : 0);
+        GetListAsync<PackageVersionInfo>($"versions/{Uri.EscapeDataString(name)}", ct, retryTransient ? _options.MaxRetries : 0, _options.VersionsTimeout);
 
+    /// <summary>
+    /// Открытая карточка (FR-30, 0.4.17): вне очереди обхода каталога, одна попытка не дольше <see cref="CardTimeout"/> —
+    /// дальше решает пользователь («Повторить»).
+    /// </summary>
+    public Task<IReadOnlyList<PackageVersionInfo>> GetVersionsNowAsync(string name, CancellationToken ct = default) =>
+        GetListAsync<PackageVersionInfo>($"versions/{Uri.EscapeDataString(name)}", ct, 0, CardTimeout, urgent: true);
+
+    /// <summary>Сервер собирает версии Keystone до 60 с; дольше полутора минут карточка не ждёт.</summary>
+    public static readonly TimeSpan CardTimeout = TimeSpan.FromSeconds(90);
+
+    /// <summary>Одна версия — быстрый ответ (Keystone: 0,3 с против 60 с за весь список); вне очереди обхода.</summary>
     public async Task<PackageVersionInfo> GetVersionAsync(string name, string version, CancellationToken ct = default) =>
-        await GetAsync<PackageVersionInfo>($"versions/{Uri.EscapeDataString(name)}/{Uri.EscapeDataString(version)}", ct).ConfigureAwait(false)
+        await GetAsync<PackageVersionInfo>($"versions/{Uri.EscapeDataString(name)}/{Uri.EscapeDataString(version)}", ct, urgent: true).ConfigureAwait(false)
         ?? throw new YakApiException(L.T("YakApiClient.3", $"Пустой ответ для {name} {version}."));
 
     public Task<IReadOnlyList<PackageOwner>> GetOwnersAsync(string name, CancellationToken ct = default) =>
-        GetListAsync<PackageOwner>($"packages/{Uri.EscapeDataString(name)}/owners", ct);
+        GetListAsync<PackageOwner>($"packages/{Uri.EscapeDataString(name)}/owners", ct, urgent: true);
 
-    private async Task<IReadOnlyList<T>> GetListAsync<T>(string path, CancellationToken ct, int? maxRetries = null) =>
-        await GetAsync<List<T>>(path, ct, maxRetries).ConfigureAwait(false) ?? [];
+    private async Task<IReadOnlyList<T>> GetListAsync<T>(string path, CancellationToken ct, int? maxRetries = null, TimeSpan? timeout = null, bool urgent = false) =>
+        await GetAsync<List<T>>(path, ct, maxRetries, timeout, urgent).ConfigureAwait(false) ?? [];
 
-    private async Task<T?> GetAsync<T>(string path, CancellationToken ct, int? maxRetries = null)
+    private async Task<T?> GetAsync<T>(string path, CancellationToken outer, int? maxRetries = null, TimeSpan? timeout = null, bool urgent = false)
     {
+        var ct = outer;
         var retries = maxRetries ?? _options.MaxRetries;
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        if (!urgent)
+            await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             for (var attempt = 0; ; attempt++)
             {
+                // Таймаут попытки — на заголовки и всё тело: зависший ответ не держит вызывающего бесконечно.
+                using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(outer);
+                attemptCts.CancelAfter(timeout ?? _options.RequestTimeout);
+                ct = attemptCts.Token;
                 try
                 {
                     using var response = await _http.GetAsync(path, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
@@ -128,7 +148,7 @@ public sealed class YakApiClient : IDisposable
                 {
                     // сетевая ошибка — повтор ниже
                 }
-                catch (TaskCanceledException) when (!ct.IsCancellationRequested && attempt < retries)
+                catch (OperationCanceledException) when (!outer.IsCancellationRequested && attempt < retries)
                 {
                     // таймаут HttpClient — повтор ниже
                 }
@@ -136,7 +156,7 @@ public sealed class YakApiClient : IDisposable
                 {
                     throw new YakApiException($"{path}: {e.Message}", e.StatusCode, e);
                 }
-                catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
+                catch (OperationCanceledException e) when (!outer.IsCancellationRequested)
                 {
                     throw new YakApiException(L.T("YakApiClient.2", $"{path}: превышено время ожидания."), null, e);
                 }
@@ -145,12 +165,13 @@ public sealed class YakApiClient : IDisposable
                     throw new YakApiException(L.T("YakApiClient.1", $"{path}: неверный JSON ({e.Message})."), null, e);
                 }
 
-                await _delay(TimeSpan.FromTicks(_options.InitialRetryDelay.Ticks << attempt), ct).ConfigureAwait(false);
+                await _delay(TimeSpan.FromTicks(_options.InitialRetryDelay.Ticks << attempt), outer).ConfigureAwait(false);
             }
         }
         finally
         {
-            _gate.Release();
+            if (!urgent)
+                _gate.Release();
         }
     }
 

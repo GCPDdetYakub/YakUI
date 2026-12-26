@@ -32,10 +32,13 @@ public sealed partial class DownloadItemViewModel : ObservableObject
 {
     private readonly DownloadQueue _queue;
 
-    public DownloadItemViewModel(DownloadItem item, DownloadQueue queue)
+    private readonly Action<DownloadItemViewModel>? _removed;
+
+    public DownloadItemViewModel(DownloadItem item, DownloadQueue queue, Action<DownloadItemViewModel>? removed = null)
     {
         Item = item;
         _queue = queue;
+        _removed = removed;
         Update();
     }
 
@@ -71,6 +74,14 @@ public sealed partial class DownloadItemViewModel : ObservableObject
     [ObservableProperty]
     private bool _isFailed;
 
+    /// <summary>FR-38: докачка невозможна — загрузка начата заново.</summary>
+    [ObservableProperty]
+    private string? _note;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
+    private bool _canRemove;
+
     internal void Update()
     {
         StateText = Item.State switch
@@ -92,6 +103,8 @@ public sealed partial class DownloadItemViewModel : ObservableObject
         IsFailed = Item.State == DownloadState.Failed;
         CanCancel = !Item.IsFinished;
         CanRetry = Item.CanRetry;
+        CanRemove = Item.CanRetry;
+        Note = Item.Restarted ? Strings.Dl_Restarted : null;
     }
 
     [RelayCommand(CanExecute = nameof(CanCancel))]
@@ -99,6 +112,14 @@ public sealed partial class DownloadItemViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanRetry))]
     private void Retry() => _queue.Retry(Item);
+
+    /// <summary>FR-38: убрать из очереди вместе с <c>.part</c>.</summary>
+    [RelayCommand(CanExecute = nameof(CanRemove))]
+    private void Remove()
+    {
+        _queue.Remove(Item);
+        _removed?.Invoke(this);
+    }
 }
 
 /// <summary>Файл библиотеки загрузок (FR-35, FR-37).</summary>
@@ -158,11 +179,16 @@ public sealed partial class DownloadsViewModel : ScreenViewModel
         _ui = ui;
         _dialogs = dialogs;
         _folderText = string.Format(CultureInfo.CurrentCulture, Strings.Dl_Folder, source.Directory);
-        _source.Queue.Changed += item => _ui.Post(() => OnItemChanged(item));
+        _source.Queue.Changed += PostItemChanged;
         foreach (var item in _source.Queue.Items)
             OnItemChanged(item);
         RefreshLibrary();
     }
+
+    private void PostItemChanged(YakUI.Core.Downloads.DownloadItem item) => _ui.Post(() => OnItemChanged(item));
+
+    /// <summary>0.4.17: окно пересоздано — от общей очереди отписаться.</summary>
+    public void Detach() => _source.Queue.Changed -= PostItemChanged;
 
     [ObservableProperty]
     private string _folderText;
@@ -193,7 +219,12 @@ public sealed partial class DownloadsViewModel : ScreenViewModel
     {
         if (!_byItem.TryGetValue(item, out var vm))
         {
-            vm = new DownloadItemViewModel(item, _source.Queue);
+            vm = new DownloadItemViewModel(item, _source.Queue, r =>
+            {
+                Queue.Remove(r);
+                _byItem.Remove(r.Item);
+                IsQueueEmpty = Queue.Count == 0;
+            });
             _byItem[item] = vm;
             Queue.Insert(0, vm);
         }
@@ -202,6 +233,100 @@ public sealed partial class DownloadsViewModel : ScreenViewModel
         IsQueueEmpty = Queue.Count == 0;
         if (item.State is DownloadState.Completed or DownloadState.AlreadyDownloaded)
             RefreshLibrary();
+        UpdateStatusLine(item);
+    }
+
+    // ---- FR-38: ход загрузки в нижней строке слева ----
+
+    private readonly List<DownloadItem> _batch = [];
+
+    private static bool IsActive(DownloadItem i) => i.State is DownloadState.Queued or DownloadState.Running or DownloadState.Verifying;
+
+    /// <summary>
+    /// «ЗАГРУЗКА &lt;Имя&gt; &lt;версия&gt; · 45 % · 3,2 / 7,1 МБ»; несколько — «ЗАГРУЗКА 2 ИЗ 5 · 45 %»; ошибка — «ЗАГРУЗКА: ОШИБКА
+    /// &lt;Имя&gt;» (цвет Error). null — ничего не качается: строка возвращается к прежнему тексту.
+    /// </summary>
+    [ObservableProperty]
+    private string? _statusLine;
+
+    [ObservableProperty]
+    private bool _statusLineIsError;
+
+    private void UpdateStatusLine(DownloadItem changed)
+    {
+        // Пачка — загрузки, начатые с того момента, когда очередь была пуста.
+        if (IsActive(changed) && !_batch.Contains(changed))
+        {
+            if (!_batch.Any(IsActive))
+                _batch.Clear();
+            _batch.Add(changed);
+        }
+
+        var failed = _batch.LastOrDefault(i => i.State == DownloadState.Failed);
+        if (failed is not null)
+        {
+            StatusLine = string.Format(CultureInfo.CurrentCulture, Strings.Dl_StatusError, NameOf(failed));
+            StatusLineIsError = true;
+            return;
+        }
+
+        StatusLineIsError = false;
+        if (!_batch.Any(IsActive))
+        {
+            StatusLine = null;
+            _batch.Clear();
+            return;
+        }
+
+        StatusLine = Format(_batch);
+    }
+
+    /// <summary>Щелчок по строке открыл «Загрузки»: ошибка показана — строка возвращается к прежнему тексту.</summary>
+    public void AcknowledgeStatus()
+    {
+        if (!StatusLineIsError)
+            return;
+        _batch.RemoveAll(i => !IsActive(i));
+        StatusLineIsError = false;
+        StatusLine = _batch.Count == 0 ? null : Format(_batch);
+    }
+
+    private static string NameOf(DownloadItem i) =>
+        i.Request.Package is { } p ? (i.Request.Version is { } v ? $"{p} {v}" : p) : i.Request.Filename;
+
+    /// <summary>Текст строки для пачки загрузок (общий процент — по байтам; неизвестный размер — без процента).</summary>
+    internal static string Format(IReadOnlyList<DownloadItem> batch)
+    {
+        static bool Done(DownloadItem i) => i.State is DownloadState.Completed or DownloadState.AlreadyDownloaded or DownloadState.Cancelled;
+        long done = 0, total = 0;
+        var known = true;
+        foreach (var i in batch)
+        {
+            var size = i.BytesTotal ?? i.Request.ExpectedSize;
+            if (size is not { } t || t <= 0)
+            {
+                known &= Done(i);
+                continue;
+            }
+
+            total += t;
+            done += Done(i) ? t : Math.Min(i.BytesDone, t);
+        }
+
+        var percent = known && total > 0 ? (int)(done * 100 / total) : (int?)null;
+        string Pct() => percent is { } p ? " · " + string.Format(CultureInfo.CurrentCulture, "{0} %", p) : "";
+        if (batch.Count == 1)
+        {
+            var i = batch[0];
+            var size = i.BytesTotal ?? i.Request.ExpectedSize;
+            var mb = size is { } s && s > 0
+                ? " · " + string.Format(CultureInfo.CurrentCulture, Strings.Dl_StatusMb, i.BytesDone / 1048576.0, s / 1048576.0)
+                : "";
+            return string.Format(CultureInfo.CurrentCulture, Strings.Dl_StatusOne, NameOf(i)) + Pct() + mb;
+        }
+
+        var current = Math.Min(batch.Count, batch.Count(Done) + batch.Count(i => i.State == DownloadState.Failed) + 1);
+        return string.Format(CultureInfo.CurrentCulture, Strings.Dl_StatusMany, current, batch.Count) + Pct();
     }
 
     [RelayCommand]

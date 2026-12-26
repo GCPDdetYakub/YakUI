@@ -5,7 +5,7 @@
              x:DataType="vm:PackageIconViewModel">
   <!-- FR-34a: заглушка — буква на цветном фоне и малый значок типа; поверх — загруженная иконка (FR-34). -->
   <Panel>
-    <Border CornerRadius="6" Background="{Binding Background}" IsVisible="{Binding !HasImage}">
+    <Border CornerRadius="8" Background="{Binding Background}" IsVisible="{Binding !HasImage}">
       <Viewbox Margin="6">
         <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold" />
       </Viewbox>

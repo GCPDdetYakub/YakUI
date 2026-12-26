@@ -27,6 +27,9 @@ public sealed record VersionChangeResult(
 /// </summary>
 public sealed class VersionChanger
 {
+    /// <summary>Папка прежней версии удалится, когда Rhino закроют (строка верна только до этого).</summary>
+    public static string OldFolderLater(string version) => L.T("VersionChanger.117", $"Папка версии {version} удалится после закрытия Rhino.");
+
     private readonly StandardInstaller _installer;
     private readonly ProfileScanner _scanner;
     private readonly InstallRegistry _registry;
@@ -49,6 +52,7 @@ public sealed class VersionChanger
 
     public async Task<VersionChangeResult> ChangeAsync(InstallRequest request, CancellationToken ct = default)
     {
+        using var rir = RirLock.Enter(); // FR-57b
         var target = request.Target;
         var before = Find(target, request.PackageName);
         var oldVersion = before?.ActiveVersion;
@@ -89,7 +93,7 @@ public sealed class VersionChanger
                 if (_pending is not null && Directory.Exists(oldDir))
                 {
                     _pending.Add(oldDir, target.InstallPath, request.PackageName, oldVersion);
-                    warnings.Add(L.T("VersionChanger.117", $"Rhino запущен — папка прежней версии {oldVersion} будет удалена автоматически после закрытия Rhino."));
+                    warnings.Add(OldFolderLater(oldVersion));
                 }
                 else
                 {
@@ -121,7 +125,7 @@ public sealed class VersionChanger
         var temp = Path.Combine(target.UserPackagesDirectory, StandardUninstaller.DeletePrefix + Guid.NewGuid().ToString("N"));
         try
         {
-            Directory.Move(dir, temp);
+            DirectoryMove.Run(dir, temp);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

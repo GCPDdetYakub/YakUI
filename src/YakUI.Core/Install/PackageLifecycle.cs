@@ -31,6 +31,14 @@ public interface IPackageFiles
 
     /// <summary>Файл .yak дистрибутива: из папки загрузок или скачанный (FR-36, FR-37).</summary>
     Task<DownloadRecord> GetFileAsync(DownloadRequest request, CancellationToken ct);
+
+    /// <summary>То же с ходом скачивания (FR-84a); по умолчанию — без отчёта.</summary>
+    Task<DownloadRecord> GetFileAsync(DownloadRequest request, IProgress<DownloadProgress>? progress, CancellationToken ct) => GetFileAsync(request, ct);
+
+    /// <summary>Операция с файлом прошла успешно (FR-37c): временный файл установки удаляется; по умолчанию — ничего.</summary>
+    void Release(DownloadRecord file)
+    {
+    }
 }
 
 /// <summary>
@@ -76,6 +84,39 @@ public sealed class PackageLifecycle
         return c.PlatformMismatch || c.Status is CompatibilityStatus.Incompatible or CompatibilityStatus.Unknown ? null : d;
     }
 
+    /// <summary>0.4.19 (FR-32a): проверка кандидата по файлу; null — только по метке.</summary>
+    public YakUI.Core.Archive.FileCompat? Compat { get; init; }
+
+    /// <summary>0.4.20: проверка перед сменой версии (консоль); исключение — версия не меняется.</summary>
+    public Action<InstallRequest>? BeforeChange { get; init; }
+
+    /// <summary>0.4.22 (FR-57f, п. 7): вопросы перед сменой версии в окне; исключение — версия не меняется.</summary>
+    public Func<InstallRequest, CancellationToken, Task>? AskBeforeChange { get; init; }
+
+    /// <summary>0.4.20: действия после смены версии; строки добавляются к итогу.</summary>
+    public Func<RhinoTarget, VersionChangeResult, IReadOnlyList<string>>? AfterChange { get; init; }
+
+    /// <summary>Сколько версий проверяется по файлу за один поиск обновления.</summary>
+    private const int MaxChecked = 15;
+
+    /// <summary>То же, что <see cref="BestFor"/>, но неподходящие по файлу версии пропускаются; <paramref name="newerThan"/> — не ниже её.</summary>
+    public async Task<(PackageVersionInfo Version, PackageDistribution Distribution)?> BestSuitableAsync(IReadOnlyList<PackageVersionInfo> versions,
+        RhinoRelease target, string? newerThan, CancellationToken ct)
+    {
+        var left = versions.ToList();
+        for (var i = 0; i < MaxChecked && BestFor(left, target) is { } best; i++)
+        {
+            if (Compat is null || (newerThan is not null && PackageVersion.TryParse(newerThan, out var cur) && PackageVersion.TryParse(best.Version.Version, out var v) && v <= cur))
+                return best;
+            var d = best.Distribution;
+            if (await Compat.CheckAsync(d.Url!, d.Filename, d.Tag, target, ct).ConfigureAwait(false) is null or { Fit: YakUI.Core.Archive.FileFit.Fits })
+                return best;
+            left.Remove(best.Version);
+        }
+
+        return null;
+    }
+
     /// <summary>Пакеты профиля цели, для которых есть более новая подходящая версия; закреплённые помечены.</summary>
     public async Task<IReadOnlyList<UpdateCandidate>> FindUpdatesAsync(RhinoTarget target, CancellationToken ct = default)
     {
@@ -93,7 +134,7 @@ public sealed class PackageLifecycle
                 continue; // нет в каталоге или сервер недоступен — обновлять нечем
             }
 
-            if (BestFor(versions, target.Release) is not { } best
+            if (await BestSuitableAsync(versions, target.Release, p.ActiveVersion, ct).ConfigureAwait(false) is not { } best
                 || !PackageVersion.TryParse(best.Version.Version, out var newer)
                 || !PackageVersion.TryParse(p.ActiveVersion!, out var current)
                 || newer.CompareTo(current) <= 0)
@@ -115,7 +156,7 @@ public sealed class PackageLifecycle
         PackageDistribution dist;
         if (version is null)
         {
-            (info, dist) = BestFor(versions, target.Release) ?? throw new InstallFailedException(L.T("PackageLifecycle.87", $"У {name} нет версии, совместимой с {target.DisplayName}."));
+            (info, dist) = await BestSuitableAsync(versions, target.Release, null, ct).ConfigureAwait(false) ?? throw new InstallFailedException(L.T("PackageLifecycle.87", $"У {name} нет версии, совместимой с {target.DisplayName}."));
         }
         else
         {
@@ -124,15 +165,38 @@ public sealed class PackageLifecycle
             dist = Pick(info, target.Release) ?? throw new InstallFailedException(L.T("PackageLifecycle.85", $"У {name} {version} нет дистрибутива, совместимого с {target.DisplayName}."));
         }
 
-        var file = await _files.GetFileAsync(new DownloadRequest(dist.Url!, dist.Filename ?? Path.GetFileName(new Uri(dist.Url!).LocalPath),
-            name, info.Version, dist.Tag.Original, dist.Size, info.CreatedAt), ct).ConfigureAwait(false);
-        var result = await _changer.ChangeAsync(new InstallRequest(target, name, info.Version, file.Path, dist.Tag, file.Sha256), ct).ConfigureAwait(false);
+        // FR-84a: ход по пакету — скачивание (с отменой), проверка, установка; ошибка показывается в строке пакета.
+        using var scope = Progress?.Begin(name, ct);
+        VersionChangeResult result;
+        try
+        {
+            var file = await _files.GetFileAsync(new DownloadRequest(dist.Url!, dist.Filename ?? Path.GetFileName(new Uri(dist.Url!).LocalPath),
+                name, info.Version, dist.Tag.Original, dist.Size, info.CreatedAt), scope?.AsDownloadProgress(), scope?.DownloadToken ?? ct).ConfigureAwait(false);
+            scope?.Installing();
+            var request = new InstallRequest(target, name, info.Version, file.Path, dist.Tag, file.Sha256);
+            BeforeChange?.Invoke(request);
+            if (AskBeforeChange is { } ask)
+                await ask(request, ct).ConfigureAwait(false);
+            result = await _changer.ChangeAsync(request, ct).ConfigureAwait(false);
+            if (AfterChange?.Invoke(target, result) is { Count: > 0 } notes)
+                result = result with { Warnings = [.. result.Warnings, .. notes] };
+            _files.Release(file);
+            scope?.Succeeded();
+        }
+        catch (Exception e) when (scope is not null && e is not OutOfMemoryException)
+        {
+            scope.Failed(e is OperationCanceledException ? "" : e.Message);
+            throw;
+        }
 
         var key = StandardInstaller.TargetKey(target);
         if (_pins.Find(key, name) is not null)
             _pins.Pin(key, result.Name, result.NewVersion);
         return result;
     }
+
+    /// <summary>Ход установки по пакетам для окна (FR-84a); null — без отчёта (CLI, тесты).</summary>
+    public IInstallProgress? Progress { get; init; }
 
     /// <summary>Закрепить активную версию (FR-58).</summary>
     public PinRecord Pin(RhinoTarget target, string name)

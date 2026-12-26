@@ -59,6 +59,32 @@ public sealed record RhinoTarget
 
     public TargetSource Source { get; init; }
 
+    /// <summary>Краткое имя для выбора Rhino (FR-110e): «Rhino 8.35 · .NET 8», «Rhino 9.0 WIP · .NET 10».</summary>
+    public string ShortName
+    {
+        get
+        {
+            var kind = ReleaseType switch
+            {
+                RhinoReleaseType.Wip => " WIP",
+                RhinoReleaseType.Beta => " Beta",
+                RhinoReleaseType.ReleaseCandidate => " RC",
+                _ => "",
+            };
+            return string.Create(CultureInfo.InvariantCulture, $"Rhino {Major}.{Minor}{kind} · {Runtime.DisplayName}");
+        }
+    }
+
+    /// <summary>«8.36 · .NET 10» — пункт списка выбора Rhino в шапке (FR-110e): подпись RHINO стоит рядом, слова Rhino в пункте нет.</summary>
+    public string PickerName => ShortName.StartsWith("Rhino ", StringComparison.Ordinal) ? ShortName["Rhino ".Length..] : ShortName;
+
+    /// <summary>«8.36» — для подписей счётчика над каталогом (FR-110e).</summary>
+    public string MajorMinor => string.Create(CultureInfo.InvariantCulture, $"{Major}.{Minor}");
+
+    /// <summary>«Rhino 8.36.26293» — полный номер без SR и .NET (текст подтверждения удаления, FR-85).</summary>
+    public string FullNumberName =>
+        string.Create(CultureInfo.InvariantCulture, $"Rhino {Major}.{Minor}.{Math.Max(Version.Build, 0)}");
+
     /// <summary>«Rhino 8 SR35 (8.35.26251) · .NET 8» (FR-81a).</summary>
     public string DisplayName
     {

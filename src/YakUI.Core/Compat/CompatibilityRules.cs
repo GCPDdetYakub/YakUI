@@ -88,6 +88,22 @@ public static class CompatibilityRules
     }
 
     /// <summary>
+    /// 0.4.17 (FR-22): метка, которая определила статус версии, — для названия «RH8» / «Any». Несколько — самая новая major;
+    /// у неподходящих — ближайшая (наименьшая) major своей платформы.
+    /// </summary>
+    public static DistributionTag? StatusTag(IEnumerable<DistributionTag> tags, RhinoRelease target)
+    {
+        var all = tags.Select(t => (Tag: t, Result: Evaluate(t, target))).ToList();
+        if (all.Count == 0)
+            return null;
+        var best = all.Min(x => Rank(x.Result.Status));
+        var same = all.Where(x => Rank(x.Result.Status) == best);
+        return (best == Rank(CompatibilityStatus.Incompatible)
+            ? same.OrderBy(x => x.Result.PlatformMismatch).ThenBy(x => x.Tag.RhinoMajor ?? 0).ThenBy(x => x.Tag.RhinoMinor ?? 0)
+            : same.OrderByDescending(x => x.Tag.RhinoMajor ?? 0).ThenByDescending(x => x.Tag.RhinoMinor ?? 0)).First().Tag;
+    }
+
+    /// <summary>
     /// 17.6 — дистрибутив для установки: Нативный с максимальным m, затем Совместимый с максимальным M
     /// (при равенстве — с максимальным m), затем «Без ограничений». Несовместимые и неизвестные не выбираются.
     /// </summary>

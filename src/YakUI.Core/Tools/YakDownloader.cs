@@ -52,11 +52,19 @@ public sealed class YakDownloader : IDisposable
         _log = log;
         _time = time ?? TimeProvider.System;
         _http = handler is null
-            ? new HttpClient(Net.SwitchableProxy.CreateHandler())
+            ? new HttpClient(new SocketsHttpHandler())
             : new HttpClient(handler, disposeHandler: false);
         _http.Timeout = TimeSpan.FromMinutes(5);
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("YakUI", AppInfo.Version));
     }
+
+    /// <summary>Автоповторы скачивания при временных сбоях (NFR-03), как у Yak API.</summary>
+    public int MaxRetries { get; init; } = Downloads.TransientRetry.DefaultMaxRetries;
+
+    public TimeSpan InitialRetryDelay { get; init; } = Downloads.TransientRetry.DefaultInitialDelay;
+
+    /// <summary>Ожидание между повторами (для тестов).</summary>
+    public Func<TimeSpan, CancellationToken, Task>? RetryDelay { get; init; }
 
     /// <summary><c>win-x64</c> или <c>win-arm64</c> по архитектуре системы (FR-10).</summary>
     public static string Rid => RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
@@ -91,29 +99,16 @@ public sealed class YakDownloader : IDisposable
         var temp = Path.Combine(tempDir, "yak.exe");
         try
         {
-            // 1. Скачать полностью; размер сверяется с Content-Length (FR-14).
-            using (var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            // 1. Скачать полностью; размер сверяется с Content-Length (FR-14). Временный сбой — повтор (NFR-03).
+            await Downloads.TransientRetry.RunAsync(async c =>
             {
-                if (!response.IsSuccessStatusCode)
-                    throw new YakDownloadException(string.Create(CultureInfo.InvariantCulture, $"{url}: HTTP {(int)response.StatusCode}."));
-                if (response.RequestMessage?.RequestUri is { } final2 && !IsOfficialUrl(final2.AbsoluteUri))
-                    throw new YakDownloadException(L.T("YakDownloader.145", $"Перенаправление на неофициальный адрес: {final2}."));
-                var total = response.Content.Headers.ContentLength;
-                await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                await using var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write);
-                var buffer = new byte[1 << 16];
-                long done = 0;
-                int read;
-                while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
-                {
-                    await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-                    done += read;
-                    progress?.Report((done, total));
-                }
-
-                if (total is { } t && t != done)
-                    throw new YakDownloadException(L.Ti("YakDownloader.144", $"Файл скачан не полностью: {done} из {t} байт."));
-            }
+                await FetchAsync(url, temp, progress, c).ConfigureAwait(false);
+                return true;
+            }, ct, MaxRetries, InitialRetryDelay, RetryDelay, (n, e) =>
+            {
+                _log?.Warning($"Скачивание yak {version}: сбой ({e.Message}), повтор {n} из {MaxRetries}.");
+                _journal?.Write(OperationJournal.KindYak, $"download {version}", "retry", details: new { url, attempt = n, error = e.Message });
+            }).ConfigureAwait(false);
 
             var sha = await Sha256Async(temp, ct).ConfigureAwait(false);
 
@@ -244,6 +239,39 @@ public sealed class YakDownloader : IDisposable
         {
             return false;
         }
+    }
+
+    /// <summary>Одна попытка скачивания во временный файл (файл пишется заново).</summary>
+    private async Task FetchAsync(Uri url, string temp, IProgress<(long Done, long? Total)>? progress, CancellationToken ct)
+    {
+        if (File.Exists(temp))
+            File.Delete(temp);
+        using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            if (Downloads.TransientRetry.IsTransient(response.StatusCode))
+                throw new HttpRequestException($"HTTP {(int)response.StatusCode} {response.ReasonPhrase}", null, response.StatusCode);
+            throw new YakDownloadException(string.Create(CultureInfo.InvariantCulture, $"{url}: HTTP {(int)response.StatusCode}."));
+        }
+
+        if (response.RequestMessage?.RequestUri is { } final2 && !IsOfficialUrl(final2.AbsoluteUri))
+            throw new YakDownloadException(L.T("YakDownloader.145", $"Перенаправление на неофициальный адрес: {final2}."));
+        var total = response.Content.Headers.ContentLength;
+        await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await using var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write);
+        var buffer = new byte[1 << 16];
+        long done = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+            done += read;
+            progress?.Report((done, total));
+        }
+
+        // Оборванная передача — временный сбой (IOException): повторяется (NFR-03).
+        if (total is { } t && t != done)
+            throw new IOException(L.Ti("YakDownloader.144", $"Файл скачан не полностью: {done} из {t} байт."));
     }
 
     private static async Task<string> Sha256Async(string path, CancellationToken ct)

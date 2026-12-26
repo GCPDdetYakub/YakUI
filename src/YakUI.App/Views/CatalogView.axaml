@@ -3,99 +3,338 @@
              xmlns:vm="using:YakUI.App.ViewModels"
              xmlns:r="using:YakUI.App.Resources"
              xmlns:v="using:YakUI.App.Views"
+             xmlns:c="using:YakUI.App.Controls"
              x:Class="YakUI.App.Views.CatalogView"
              x:DataType="vm:CatalogViewModel">
 
+  <UserControl.Styles>
+    <Style Selector="CheckBox.filter">
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="MaxWidth" Value="240" />
+    </Style>
+    <!-- FR-110c: длинные подписи переносятся, а не обрезаются. -->
+    <Style Selector="CheckBox.filter /template/ ContentPresenter#ContentPresenter">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- 0.4.15: тумблер (временно, до описания в дизайн-коде): дорожка 32×18, концы скруглены полностью;
+         выключен — Surface2 и рамка Line, кружок Surface; включён — заливка Text, кружок Surface; подпись справа Inter 13. -->
+    <Style Selector="CheckBox.toggle">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <StackPanel Orientation="Horizontal" Spacing="8" Background="Transparent">
+            <Border x:Name="Track" Width="32" Height="18" CornerRadius="9" BorderThickness="1" VerticalAlignment="Center"
+                    Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Line}">
+              <Ellipse x:Name="Knob" Width="12" Height="12" Margin="2,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                       Fill="{DynamicResource Surface}" />
+            </Border>
+            <ContentPresenter x:Name="ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center"
+                              FontFamily="{DynamicResource UiFont}" FontSize="13" Foreground="{DynamicResource Text}" />
+          </StackPanel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="CheckBox.toggle:checked /template/ Border#Track">
+      <Setter Property="Background" Value="{DynamicResource Text}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="CheckBox.toggle:checked /template/ Ellipse#Knob">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="ListBox.rows">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <!-- Ряды плиток: без выделения и подсветки строки (выбор — рамкой плитки). -->
+    <Style Selector="ListBox.rows ListBoxItem">
+      <Setter Property="Padding" Value="0,0,0,12" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
+
   <DockPanel>
 
-    <!-- Поиск и сортировка (FR-25, FR-26). -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,10">
-      <TextBox Grid.Column="0" x:Name="SearchBox" Text="{Binding SearchText}"
-               Watermark="{x:Static r:Strings.Cat_SearchWatermark}" />
-      <TextBlock Grid.Column="1" Text="{x:Static r:Strings.Cat_Sort}" VerticalAlignment="Center" Margin="16,0,8,0" />
-      <ComboBox Grid.Column="2" x:Name="SortCombo" MinWidth="210" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:SortOption">
-            <TextBlock Text="{Binding Title}" />
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <CheckBox Grid.Column="3" Content="{x:Static r:Strings.Cat_Descending}" IsChecked="{Binding Descending}" Margin="12,0,0,0" />
+    <!-- Счётчик (FR-110e), поиск и вид «плитки / список» (FR-25, FR-110a; переключателя источника в 1.0 нет — FR-110b). -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,0,14">
+      <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,16,0" VerticalAlignment="Bottom">
+        <TextBlock x:Name="ShownCount" Classes="counter" Text="{Binding ShownCount}" />
+        <TextBlock x:Name="CounterCaption" Classes="caption" Text="{Binding CounterCaption}" />
+      </StackPanel>
+      <!-- FR-110h (11): «Обновить каталог» (FR-21a, как F5) — кнопка-значок рядом со счётчиком. -->
+      <Button Grid.Column="1" x:Name="RefreshCatalogButton" Classes="icon" Command="{Binding RefreshCatalog}" ToolTip.Tip="{x:Static r:Strings.Cat_RefreshTip}"
+              VerticalAlignment="Bottom" Margin="0,0,12,2">
+        <Path Data="{x:Static c:LucideIcons.Refresh}" />
+      </Button>
+      <TextBox Grid.Column="2" x:Name="SearchBox" VerticalAlignment="Bottom" Margin="0,0,0,2" Text="{Binding SearchText}" Watermark="{x:Static r:Strings.Cat_SearchWatermark}">
+        <TextBox.InnerLeftContent>
+          <Path Data="M10.5,3 A7.5,7.5 0 1 0 10.51,3 Z M16,16 L21,21" Stroke="{DynamicResource Text2}" StrokeThickness="1.6"
+                Width="16" Height="16" Stretch="Uniform" Margin="12,0,0,0" VerticalAlignment="Center" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <Border Grid.Column="3" Background="{DynamicResource Surface2}" CornerRadius="8" Padding="2" Margin="12,0,0,0" VerticalAlignment="Bottom">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <RadioButton GroupName="viewCat" Theme="{StaticResource {x:Type ToggleButton}}" x:Name="TilesViewButton" Classes="seg" Width="36" Height="36" MinHeight="36" Padding="0" CornerRadius="6" BorderThickness="0"
+                        IsChecked="{Binding IsTiles, Mode=TwoWay}" Command="{Binding ShowTilesCommand}" ToolTip.Tip="{x:Static r:Strings.Cat_ViewTiles}">
+            <Path Data="M4,4 H11 V11 H4 Z M13,4 H20 V11 H13 Z M4,13 H11 V20 H4 Z M13,13 H20 V20 H13 Z" Stroke="{DynamicResource Text}" StrokeThickness="1.6"
+                  Width="16" Height="16" Stretch="Uniform" />
+          </RadioButton>
+          <RadioButton GroupName="viewCat" Theme="{StaticResource {x:Type ToggleButton}}" x:Name="ListViewButton" Classes="seg" Width="36" Height="36" MinHeight="36" Padding="0" CornerRadius="6" BorderThickness="0"
+                        IsChecked="{Binding IsList, Mode=TwoWay}" Command="{Binding ShowListCommand}" ToolTip.Tip="{x:Static r:Strings.Cat_ViewList}">
+            <Path Data="M4,6 H20 M4,12 H20 M4,18 H20" Stroke="{DynamicResource Text}" StrokeThickness="1.6" Width="16" Height="16" Stretch="Uniform" />
+          </RadioButton>
+        </StackPanel>
+      </Border>
     </Grid>
 
-    <!-- Фильтры (FR-22): статусы совместимости, платформа, «Скрыть пре-релизы»; внутри группы — ИЛИ, всё снято — весь каталог. -->
-    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-      <TextBlock Text="{x:Static r:Strings.Cat_Statuses}" VerticalAlignment="Center" Margin="0,0,10,0" />
-      <CheckBox x:Name="ShowNative" Classes="status native" Content="{x:Static r:Strings.Status_Native}" IsChecked="{Binding ShowNative}" IsEnabled="{Binding IsCompatibilityFilterOn}" />
-      <CheckBox Classes="status backward" Content="{x:Static r:Strings.Status_Backward}" IsChecked="{Binding ShowBackward}" IsEnabled="{Binding IsCompatibilityFilterOn}" />
-      <CheckBox Classes="status unrestricted" Content="{x:Static r:Strings.Status_Unrestricted}" IsChecked="{Binding ShowUnrestricted}" IsEnabled="{Binding IsCompatibilityFilterOn}" />
-      <CheckBox x:Name="ShowIncompatible" Classes="status incompatible" Content="{x:Static r:Strings.Status_Incompatible}" IsChecked="{Binding ShowIncompatible}" IsEnabled="{Binding IsCompatibilityFilterOn}" />
-      <Rectangle Width="1" Height="20" Fill="{DynamicResource DividerBrush}" Margin="10,0" />
-      <TextBlock Text="{x:Static r:Strings.Cat_Platform}" VerticalAlignment="Center" Margin="0,0,10,0" />
-      <CheckBox x:Name="ShowWindows" Content="Windows" IsChecked="{Binding ShowWindows}" />
-      <CheckBox x:Name="ShowMac" Content="Mac" IsChecked="{Binding ShowMac}" />
-      <Rectangle Width="1" Height="20" Fill="{DynamicResource DividerBrush}" Margin="10,0" />
-      <CheckBox x:Name="HidePrerelease" Content="{x:Static r:Strings.Cat_HidePrerelease}" IsChecked="{Binding HidePrerelease}" />
-      <CheckBox Content="{x:Static r:Strings.Cat_OnlyInstalled}" IsChecked="{Binding OnlyInstalled}" />
-      <CheckBox Content="{x:Static r:Strings.Cat_OnlyWithUpdate}" IsChecked="{Binding OnlyWithUpdate}" />
-    </WrapPanel>
+    <!-- Фильтры (FR-110c): одна кнопка с числом включённых и всплывающим окном, «Сбросить», сортировка отдельно. -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,*" Margin="0,0,0,16">
+      <!-- FR-26: сортировка — слева, перед «Фильтрами». -->
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="0,0,16,0">
+        <ComboBox x:Name="SortCombo" Classes="mono" MinWidth="180" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}" ToolTip.Tip="{x:Static r:Strings.Cat_Sort}" AutomationProperties.Name="{x:Static r:Strings.Cat_Sort}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SortOption">
+              <TextBlock Text="{Binding Title}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <ToggleButton x:Name="DescendingButton" Classes="plain" IsChecked="{Binding Descending}" Width="40" Padding="0" ToolTip.Tip="{x:Static r:Strings.Cat_Descending}">
+          <Panel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Classes="mono" Foreground="{DynamicResource Text}" Text="↓" IsVisible="{Binding Descending}" HorizontalAlignment="Center" />
+            <TextBlock Classes="mono" Foreground="{DynamicResource Text}" Text="↑" IsVisible="{Binding !Descending}" HorizontalAlignment="Center" />
+          </Panel>
+        </ToggleButton>
+      </StackPanel>
+      <Button Grid.Column="1" x:Name="FiltersButton" Classes="dark" Padding="14,0">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Path Data="M4,6 H20 M7,12 H17 M10,18 H14" Stroke="{DynamicResource Bg}" StrokeThickness="1.6" Width="16" Height="16" Stretch="Uniform" />
+          <TextBlock Text="{x:Static r:Strings.Cat_Filters}" VerticalAlignment="Center" />
+          <!-- FR-110c: значок — только при числе больше 0. -->
+          <Border x:Name="FilterCountBadge" Classes="countBadge" IsVisible="{Binding HasFilterCount}">
+            <TextBlock x:Name="FilterCount" Text="{Binding FilterCountText}" />
+          </Border>
+        </StackPanel>
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard" FlyoutPresenterClasses="fit">
+            <Border Padding="24" Background="{DynamicResource Surface}">
+              <Grid ColumnDefinitions="Auto,Auto,Auto" RowDefinitions="Auto,Auto">
+                <StackPanel Grid.Column="0" Spacing="2">
+                  <!-- 0.4.15 (FR-22): группа «Rhino» — номера версий из настроек; пакеты без ограничений показываются всегда. -->
+                  <TextBlock Classes="caption" Text="RHINO" Margin="0,0,0,6" />
+                  <ItemsControl x:Name="RhinoChecks" ItemsSource="{Binding RhinoChecks}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:RhinoFilterCheck">
+                        <CheckBox Classes="filter" Content="{Binding Title}" IsChecked="{Binding IsChecked}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="2" Margin="24,0,0,0">
+                  <TextBlock Classes="caption" Text="{Binding Source={x:Static r:Strings.Cat_FilterPlatform}, Converter={StaticResource Upper}}" Margin="0,0,0,6" />
+                  <CheckBox x:Name="ShowWindows" Classes="filter" Content="Windows" IsChecked="{Binding ShowWindows}" />
+                  <CheckBox x:Name="ShowMac" Classes="filter" Content="Mac" IsChecked="{Binding ShowMac}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="2" Margin="24,0,0,0">
+                  <TextBlock Classes="caption" Text="{Binding Source={x:Static r:Strings.Cat_FilterShow}, Converter={StaticResource Upper}}" Margin="0,0,0,6" />
+                  <CheckBox Classes="filter" Content="{x:Static r:Strings.Cat_OnlyInstalled}" IsChecked="{Binding OnlyInstalled}" />
+                  <CheckBox Classes="filter" Content="{x:Static r:Strings.Cat_OnlyWithUpdate}" IsChecked="{Binding OnlyWithUpdate}" />
+                  <CheckBox x:Name="OnlyFavorites" Classes="filter" Content="{x:Static r:Strings.Cat_OnlyFavorites}" IsChecked="{Binding OnlyFavorites}" />
+                </StackPanel>
+                <Border Grid.Row="1" Grid.ColumnSpan="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,16,0,0" Margin="0,16,0,0">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <!-- 0.4.15: «Скрыть пре-релизы» — тумблер слева в строке с «Готово» (оформление временное, до дизайн-кода). -->
+                    <CheckBox x:Name="HidePrerelease" Classes="toggle" VerticalAlignment="Center" IsChecked="{Binding HidePrerelease}"
+                              Content="{x:Static r:Strings.Cat_HidePrerelease}" />
+                    <Button Grid.Column="1" x:Name="FiltersDone" Classes="dark" Content="{x:Static r:Strings.Cat_FilterDone}" Margin="16,0,0,0" Click="OnFiltersDone" />
+                  </Grid>
+                </Border>
+              </Grid>
+            </Border>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+      <Button Grid.Column="2" x:Name="ResetFiltersButton" Classes="link" Margin="16,0,0,0" Command="{Binding ResetFiltersCommand}" VerticalAlignment="Center">
+        <TextBlock Text="{x:Static r:Strings.Cat_FilterReset}" TextDecorations="Underline" />
+      </Button>
+    </Grid>
 
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="16" Margin="0,0,0,8">
-      <TextBlock x:Name="CountText" Classes="muted" Text="{Binding CountText}" />
-      <TextBlock Classes="muted" Text="{x:Static r:Strings.Cat_FilterOff}" IsVisible="{Binding !IsCompatibilityFilterOn}" />
+    <!-- FR-110g (7): галочки — отдельно от подсветки; «Отмечено: N» — все, включая скрытые фильтром. -->
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,12">
+      <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
+        <TextBlock x:Name="MarkedText" Classes="caption" Text="{Binding MarkedText}" VerticalAlignment="Center" />
+        <ToggleButton x:Name="ShowMarkedButton" Content="{x:Static r:Strings.Cat_ShowMarked}" IsChecked="{Binding ShowOnlyMarked}" />
+        <Button x:Name="ClearMarkedButton" Content="{x:Static r:Strings.Cat_ClearMarked}" Command="{Binding ClearMarkedCommand}" IsEnabled="{Binding HasMarked}" />
+        <Button x:Name="InstallMarkedButton" Classes="accent" Content="{x:Static r:Strings.Cat_InstallMarked}" Command="{Binding InstallMarkedCommand}"
+                ToolTip.Tip="{Binding MarkedReason}" ToolTip.ShowOnDisabled="True" />
+        <Button x:Name="DownloadMarkedButton" Content="{x:Static r:Strings.Cat_DownloadMarked}" Command="{Binding DownloadMarkedCommand}"
+                ToolTip.Tip="{Binding MarkedReason}" ToolTip.ShowOnDisabled="True" />
+        <ProgressBar IsIndeterminate="True" Width="60" MinWidth="60" IsVisible="{Binding Card.IsBulkRunning}" VerticalAlignment="Center" />
+      </WrapPanel>
+      <TextBlock x:Name="BulkMessage" Text="{Binding Card.BulkMessage}" FontSize="12" TextWrapping="Wrap"
+                 IsVisible="{Binding Card.BulkMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
     </StackPanel>
 
-    <Grid ColumnDefinitions="*,440">
+    <!-- Ширина карточки меняется разделителем (320…900 px) и запоминается в настройках. -->
+    <Grid x:Name="CatalogSplit">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="420" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="440" MinWidth="320" MaxWidth="900" />
+      </Grid.ColumnDefinitions>
 
-      <!-- Список пакетов (виртуализирован). -->
-      <Panel Grid.Column="0">
-        <ListBox x:Name="Packages" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
-                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:CatalogItemViewModel">
-              <Grid ColumnDefinitions="Auto,*,Auto" Margin="2,4">
-                <v:PackageIconView Grid.Column="0" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Top" DataContext="{Binding Icon}" />
-                <StackPanel Grid.Column="1" Spacing="2">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                    <TextBlock Classes="muted" Text="{Binding Version}" />
-                    <Border Classes="badge prerelease" IsVisible="{Binding IsPrerelease}">
-                      <TextBlock Text="{x:Static r:Strings.Cat_Prerelease}" />
-                    </Border>
-                    <Border Classes="badge mac" IsVisible="{Binding IsMacOnly}">
-                      <TextBlock Text="{x:Static r:Strings.Cat_MacOnlyBadge}" />
-                    </Border>
-                  </StackPanel>
-                  <TextBlock Classes="muted" FontSize="12" Text="{Binding Authors}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock FontSize="12" Text="{Binding Description}" TextTrimming="CharacterEllipsis"
-                             IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Spacing="3" HorizontalAlignment="Right" Margin="12,0,4,0">
-                  <Border Classes="badge" HorizontalAlignment="Right"
-                          Classes.native="{Binding IsNative}" Classes.backward="{Binding IsBackward}"
-                          Classes.unrestricted="{Binding IsUnrestricted}" Classes.incompatible="{Binding IsIncompatible}"
-                          Classes.unknown="{Binding IsUnknown}" Classes.pending="{Binding IsPending}"
-                          IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}">
-                    <TextBlock Text="{Binding StatusText}" />
-                  </Border>
-                  <TextBlock Classes="muted" FontSize="12" Text="{Binding Downloads}" HorizontalAlignment="Right" />
-                  <TextBlock FontSize="12" Text="{Binding InstalledText}" HorizontalAlignment="Right"
-                             IsVisible="{Binding InstalledText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                  <TextBlock Classes="update" FontSize="12" Text="{Binding UpdateText}" HorizontalAlignment="Right"
-                             IsVisible="{Binding UpdateText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </StackPanel>
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <TextBlock Classes="muted" Text="{x:Static r:Strings.Cat_Empty}" IsVisible="{Binding IsEmpty}"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-        <TextBlock Classes="muted" Text="{x:Static r:Strings.Cat_NoCache}" IsVisible="{Binding IsCacheEmpty}"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-      </Panel>
+      <Grid Grid.Column="0" ColumnDefinitions="*,Auto">
+        <Panel Grid.Column="0" x:Name="ListHost">
 
-      <!-- Карточка выбранного пакета (FR-30, FR-31, FR-33). -->
-      <Border Grid.Column="1" Margin="12,0,0,0" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6" Padding="16,16,8,16">
+          <!-- Плитки (FR-110a): ряды виртуализируются; иконки грузятся только для видимых плиток. -->
+          <ListBox x:Name="Tiles" ScrollViewer.VerticalScrollBarVisibility="Hidden" Classes="rows" ItemsSource="{Binding TileRows}" IsVisible="{Binding IsTiles}"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:TileRow">
+                <ItemsControl ItemsSource="{Binding Items}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Rows="1" Columns="{Binding $parent[UserControl].((vm:CatalogViewModel)DataContext).Columns}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CatalogItemViewModel">
+                      <Border Classes="tile" Classes.selected="{Binding IsHighlighted}" Classes.failed="{Binding Progress.IsFailed}"
+                              Margin="0,0,12,0" PointerPressed="OnTilePressed" ToolTip.Tip="{Binding Progress.ErrorText}">
+                        <Panel>
+                          <!-- FR-84a: ход установки — заливка Accent ~16 % слева направо. -->
+                          <ProgressBar Classes="rowprogress" Value="{Binding Progress.Percent}" IsVisible="{Binding Progress.IsActive}"
+                                       IsHitTestVisible="False" CornerRadius="11" />
+                          <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="16">
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                              <CheckBox x:Name="TileCheck" IsChecked="{Binding IsChecked}" VerticalAlignment="Top" MinWidth="0" Margin="0,0,8,0" Padding="0" />
+                              <v:PackageIconView Grid.Column="1" Width="40" Height="40" DataContext="{Binding Icon}" />
+                              <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                                <Button Classes="star" Classes.on="{Binding IsFavorite}" MinHeight="0" FontSize="13"
+                                        Command="{Binding $parent[UserControl].((vm:CatalogViewModel)DataContext).ToggleFavoriteCommand}" CommandParameter="{Binding}"
+                                        ToolTip.Tip="{x:Static r:Strings.Fav_Tip}">
+                                  <Panel>
+                                    <TextBlock Text="★" IsVisible="{Binding IsFavorite}" />
+                                    <TextBlock Text="☆" IsVisible="{Binding !IsFavorite}" Opacity="0.5" />
+                                  </Panel>
+                                </Button>
+                                <Ellipse Classes="dot" Classes.native="{Binding IsNative}" Classes.backward="{Binding IsBackward}"
+                                         Classes.incompatible="{Binding IsIncompatible}" ToolTip.Tip="{Binding StatusTip}" />
+                              </StackPanel>
+                            </Grid>
+                            <StackPanel Grid.Row="2" Spacing="2" Margin="0,0,0,8">
+                              <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                              <TextBlock Classes="mono muted" FontSize="11" Text="{Binding Version}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Version}" />
+                            </StackPanel>
+                            <Border Grid.Row="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="mono" FontSize="11" Text="{Binding Progress.StageText}" IsVisible="{Binding Progress.IsActive}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                                <TextBlock Grid.Column="1" Classes="mono" FontSize="11" Text="{x:Static r:Strings.Tile_Installed}"
+                                           IsVisible="{Binding IsInstalled}" />
+                                <Button Grid.Column="1" Classes="link" MinHeight="0" Command="{Binding Progress.CancelCommand}"
+                                        IsVisible="{Binding Progress.CanCancel}">
+                                  <TextBlock Classes="mono" FontSize="11" Text="{x:Static r:Strings.Prog_Cancel}" TextDecorations="Underline" />
+                                </Button>
+                              </Grid>
+                            </Border>
+                          </Grid>
+                        </Panel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <!-- Список (FR-110a): те же данные строками 44 px. -->
+          <!-- FR-110g (4): заголовок списка — границы столбцов перетаскиваются, ширины запоминаются. -->
+          <DockPanel IsVisible="{Binding IsList}">
+          <Grid x:Name="ListHeader" DockPanel.Dock="Top" ColumnDefinitions="3*,1*,1.2*,1*,1.2*" c:TableColumns.IsHeader="True" Margin="13,0,13,4">
+            <TextBlock Grid.Column="0" Classes="colhead oneline" Margin="0" Text="{Binding Source={x:Static r:Strings.Inst_ColName}, Converter={StaticResource Upper}}" />
+            <TextBlock Grid.Column="1" Classes="colhead center oneline" Margin="12,0,0,0" Text="{Binding Source={x:Static r:Strings.Inst_ColVersion}, Converter={StaticResource Upper}}" />
+            <TextBlock Grid.Column="2" Classes="colhead oneline" Margin="12,0,0,0" Text="{Binding Source={x:Static r:Strings.Inst_ColStatus}, Converter={StaticResource Upper}}" />
+            <TextBlock Grid.Column="3" Classes="colhead center oneline" Margin="12,0,0,0" Text="{Binding Source={x:Static r:Strings.Cat_ColInstalled}, Converter={StaticResource Upper}}" />
+            <TextBlock Grid.Column="4" Classes="colhead center oneline" Margin="12,0,0,0" Text="{Binding Source={x:Static r:Strings.Inst_ColUpdate}, Converter={StaticResource Upper}}" />
+          </Grid>
+          <!-- FR-110g (2): список — в фрейме поверхности, как плитки и «Установленные». Подсветка — только щелчком (п. 7). -->
+          <ListBox x:Name="Packages" ScrollViewer.VerticalScrollBarVisibility="Hidden" Classes="list" ItemsSource="{Binding Items}" IsVisible="{Binding IsList}"
+                   SelectionMode="Multiple"
+                   Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem" x:DataType="vm:CatalogItemViewModel">
+                <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=OneWay}" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:CatalogItemViewModel">
+                <Panel>
+                  <ProgressBar Classes="rowprogress" Value="{Binding Progress.Percent}" IsVisible="{Binding Progress.IsActive}" IsHitTestVisible="False" Margin="-11,-5" />
+                  <Border Classes="rowfailed" IsVisible="{Binding Progress.IsFailed}" IsHitTestVisible="False" Margin="-11,-5" />
+                  <Grid ColumnDefinitions="3*,1*,1.2*,1*,1.2*" c:TableColumns.Key="catalog.v4" Height="32" Background="Transparent" ToolTip.Tip="{Binding RowTip}">
+                    <!-- FR-110h (15): флажок, иконка и название — одна ячейка «Пакет», без своего разделителя и границы. -->
+                    <Grid Grid.Column="0" ColumnDefinitions="36,Auto,*">
+                    <CheckBox x:Name="RowCheck" Grid.Column="0" IsChecked="{Binding IsChecked}" VerticalAlignment="Center" MinWidth="0" Padding="0" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                      <v:PackageIconView Width="32" Height="32" DataContext="{Binding Icon}" Margin="0,0,8,0" />
+                      <Button Classes="star" Classes.on="{Binding IsFavorite}" MinHeight="0" Margin="0,0,8,0"
+                              Command="{Binding $parent[UserControl].((vm:CatalogViewModel)DataContext).ToggleFavoriteCommand}" CommandParameter="{Binding}"
+                              ToolTip.Tip="{x:Static r:Strings.Fav_Tip}">
+                        <Panel>
+                          <TextBlock Text="★" IsVisible="{Binding IsFavorite}" />
+                          <TextBlock Text="☆" IsVisible="{Binding !IsFavorite}" Opacity="0.5" />
+                        </Panel>
+                      </Button>
+                    </StackPanel>
+                    <c:NameCell Grid.Column="2">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding RowTip}" />
+                      <TextBlock Classes="mono" FontSize="11" Text="{Binding Progress.StageText}" VerticalAlignment="Center" IsVisible="{Binding Progress.IsActive}" />
+                      <Button Classes="link" MinHeight="0" Command="{Binding Progress.CancelCommand}" IsVisible="{Binding Progress.CanCancel}" VerticalAlignment="Center">
+                        <TextBlock Classes="mono" FontSize="11" Text="{x:Static r:Strings.Prog_Cancel}" TextDecorations="Underline" />
+                      </Button>
+                    </c:NameCell>
+                    </Grid>
+                    <TextBlock Grid.Column="1" Classes="num muted" Text="{Binding Version}" Margin="12,0,0,0"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Version}" />
+                    <Grid Grid.Column="2" ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip.Tip="{Binding StatusTip}">
+                      <Ellipse Classes="dot" Classes.native="{Binding IsNative}" Classes.backward="{Binding IsBackward}" Classes.incompatible="{Binding IsIncompatible}"
+                               VerticalAlignment="Center" Margin="0,0,6,0" />
+                      <TextBlock Grid.Column="1" Classes="muted" FontSize="12" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                    <TextBlock Grid.Column="3" Classes="num" Text="{Binding InstalledText}" Margin="12,0,0,0"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding InstalledText}"
+                               IsVisible="{Binding InstalledText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Grid.Column="4" Classes="num" Text="{Binding UpdateText}" Margin="12,0,0,0"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding UpdateText}"
+                               IsVisible="{Binding UpdateText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </Grid>
+                </Panel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          </DockPanel>
+
+          <TextBlock Classes="muted" Text="{x:Static r:Strings.Cat_Empty}" IsVisible="{Binding IsEmpty}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Classes="muted" Text="{x:Static r:Strings.Cat_NoCache}" IsVisible="{Binding IsCacheEmpty}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock x:Name="CountText" Classes="muted" Text="{Binding CountText}" IsVisible="False" />
+        </Panel>
+
+        <!-- Шкала A–Z (FR-110d). -->
+        <c:AzScale Grid.Column="1" x:Name="Scale" Margin="8,4,0,4" Marks="{Binding ScaleMarks}" />
+      </Grid>
+
+      <GridSplitter Grid.Column="1" x:Name="CardSplitter" Width="16" ResizeDirection="Columns" Background="Transparent" />
+
+      <!-- Карточка выбранного пакета — «технический паспорт» (FR-30, FR-110e). -->
+      <Border Grid.Column="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12"
+              Padding="24,24,16,24">
         <Panel>
           <TextBlock Classes="muted" Text="{x:Static r:Strings.Cat_DetailsHint}" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}" />
           <v:PackageCardView x:Name="Card" DataContext="{Binding Card}"

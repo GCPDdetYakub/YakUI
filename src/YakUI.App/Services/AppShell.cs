@@ -31,12 +31,13 @@ public static class AppShell
         var window = new Window
         {
             Title = Resources.Strings.Wiz_Title,
-            Width = 760,
-            Height = 560,
+            Width = 760 + 32,
+            Height = 560 + 32 + 48,
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
-            Content = new Views.FirstRunView { DataContext = vm },
         };
+        YakDialog.Decorate(window, Resources.Strings.Wiz_Title, new Views.FirstRunView { DataContext = vm });
         vm.CloseRequested += window.Close;
+        window.Closed += (_, _) => vm.OnClosed();
         _ = vm.LoadAsync();
         if (owner is not null)
             await window.ShowDialog(owner);
@@ -57,8 +58,8 @@ public static class AppShell
             CanResize = false,
             ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new Views.InstallOptionsView { DataContext = vm },
         };
+        YakDialog.Decorate(window, Resources.Strings.Io_WindowTitle, new Views.InstallOptionsView { DataContext = vm });
         vm.CloseRequested += window.Close;
         await window.ShowDialog(owner);
         return vm.Result;
@@ -86,5 +87,64 @@ public static class AppShell
             FileTypeFilter = [new FilePickerFileType(filterName) { Patterns = pattern.Split(';', StringSplitOptions.RemoveEmptyEntries) }],
         });
         return result.FirstOrDefault()?.TryGetLocalPath();
+    }
+
+    /// <summary>Диалог «Сохранить как» и запись текста в UTF-8 с BOM (FR-06); путь или null — отменено.</summary>
+    public static async Task<string?> SaveTextFileAsync(string title, string suggestedName, string text)
+    {
+        if (Top?.StorageProvider is not { CanSave: true } sp)
+            return null;
+        var file = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = "txt",
+            FileTypeChoices = [new FilePickerFileType("Text") { Patterns = ["*.txt"] }],
+        });
+        if (file?.TryGetLocalPath() is not { } path)
+            return null;
+        await File.WriteAllTextAsync(path, text, new System.Text.UTF8Encoding(true));
+        return path;
+    }
+
+    /// <summary>Диалог «Сохранить как» для файла с расширением; путь или null — отменено (FR-106).</summary>
+    public static async Task<string?> PickSaveFileAsync(string title, string suggestedName, string extension, string filterName)
+    {
+        if (Top?.StorageProvider is not { CanSave: true } sp)
+            return null;
+        var file = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = extension,
+            FileTypeChoices = [new FilePickerFileType(filterName) { Patterns = ["*." + extension] }],
+        });
+        return file?.TryGetLocalPath();
+    }
+
+    /// <summary>Окно «Открыть список» (FR-106).</summary>
+    public static async Task ShowShareOpenAsync(ViewModels.ShareOpenViewModel vm)
+    {
+        var owner = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        var window = new Window
+        {
+            Title = Resources.Strings.Share_OpenWindow,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            CanResize = false,
+            WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
+        };
+        YakDialog.Decorate(window, Resources.Strings.Share_OpenWindow, new Views.ShareOpenView { DataContext = vm });
+        vm.CloseRequested += window.Close;
+        if (owner is not null)
+            await window.ShowDialog(owner);
+        else
+            window.Show();
+    }
+
+    /// <summary>Скопировать текст в буфер обмена (FR-06 «Скопировать отчёт»).</summary>
+    public static async Task CopyToClipboardAsync(string text)
+    {
+        if (Top?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(text);
     }
 }

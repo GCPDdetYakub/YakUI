@@ -31,6 +31,9 @@ public sealed record ImportPlan(string File, ImportKind Kind, string Name, strin
     /// <summary>Подпапки сред с сборками Grasshopper (net48, net7.0…): несколько — рекомендуется стандартная установка (FR-43).</summary>
     public IReadOnlyList<string> RuntimeFolders { get; init; } = [];
 
+    /// <summary>0.4.16: единственная папка верхнего уровня архива (houGh_0.1.3); null — нет.</summary>
+    public string? TopFolder { get; init; }
+
     public bool CanInstall => Problem is null && Kind is not (ImportKind.Unsupported or ImportKind.RhinoInstaller);
 
     /// <summary>Стандартный профиль доступен только для <c>.yak</c> (остальные форматы — в свою папку, 13a).</summary>
@@ -93,10 +96,13 @@ public static partial class FileImport
                 {
                     using var zip = ZipFile.OpenRead(file);
                     var useful = zip.Entries.Count(e => Path.GetExtension(e.FullName).ToLowerInvariant() is ".gha" or ".ghpy" or ".rhp" or ".ghuser");
-                    var (name, version) = NameAndVersion(Path.GetFileNameWithoutExtension(file), date);
+                    // FR-57c / FR-101b, 0.4.16: имя и версия — по папке внутри архива (houGh_0.1.3), затем по имени архива (hough013).
+                    var top = TopFolder(zip.Entries.Select(e => e.FullName));
+                    var (name, version) = ArchiveNameAndVersion(top, Path.GetFileNameWithoutExtension(file), date);
                     return new ImportPlan(file, kind, name, version, source,
                         useful == 0 ? L.T("FileImport.72", $"В архиве нет .gha, .ghpy, .rhp или .ghuser.") : null)
                     {
+                        TopFolder = top,
                         RuntimeFolders = RuntimeFoldersOf(zip.Entries.Select(e => e.FullName)),
                     };
                 }
@@ -107,7 +113,7 @@ public static partial class FileImport
 
             default:
                 var fileVersion = fs.GetFileVersion(file);
-                var ver = fileVersion is { } fv && fv > new Version(0, 0)
+                var ver = fileVersion is { } fv && !ThirdPartyPlugin.IsTemplateVersion(fv) // 0.0.0.0 и 1.0.0.0 — шаблон
                     ? fv.ToString()
                     : NameAndVersion(Path.GetFileNameWithoutExtension(file), date).Version;
                 // Одиночный .gha/.rhp: какие сборки ему нужны и есть ли они рядом (13a, только метаданные).
@@ -204,6 +210,39 @@ public static partial class FileImport
         zone is not null && zone.Contains("food4rhino.com", StringComparison.OrdinalIgnoreCase) ? InstallSource.Food4Rhino : InstallSource.File;
 
     /// <summary>«Bowerbird_2.8.0» → (Bowerbird, 2.8.0); без номера — дата.</summary>
+    /// <summary>Единственная папка верхнего уровня архива (все записи внутри неё); null — нет такой.</summary>
+    public static string? TopFolder(IEnumerable<string> entries)
+    {
+        string? top = null;
+        foreach (var e in entries)
+        {
+            var p = e.Replace('\\', '/');
+            var slash = p.IndexOf('/');
+            if (slash <= 0)
+                return null; // файл в корне архива
+            var first = p[..slash];
+            if (top is null)
+                top = first;
+            else if (!string.Equals(top, first, StringComparison.OrdinalIgnoreCase))
+                return null;
+        }
+
+        return top;
+    }
+
+    /// <summary>
+    /// FR-57c / FR-101b, 0.4.16: имя и версия архива — по папке внутри (имя всегда, версия — если в имени папки есть), затем
+    /// по имени архива; версии нет нигде — <paramref name="fallbackVersion"/> (дата).
+    /// </summary>
+    public static (string Name, string Version) ArchiveNameAndVersion(string? topFolder, string fileStem, string fallbackVersion)
+    {
+        var byFile = NameAndVersion(fileStem, fallbackVersion);
+        if (topFolder is null)
+            return byFile;
+        var byFolder = NameAndVersion(topFolder, fallbackVersion);
+        return (byFolder.Name, byFolder.Version != fallbackVersion ? byFolder.Version : byFile.Version);
+    }
+
     public static (string Name, string Version) NameAndVersion(string stem, string fallbackVersion)
     {
         var m = VersionInName().Match(stem);

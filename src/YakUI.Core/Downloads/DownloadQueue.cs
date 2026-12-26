@@ -33,6 +33,12 @@ public sealed class DownloadItem
 
     public string? Error { get; internal set; }
 
+    /// <summary>Пояснение: докачка невозможна, загрузка начата заново (FR-38).</summary>
+    public bool Restarted { get; internal set; }
+
+    /// <summary>Восстановлена после перезапуска по <c>.part</c> (FR-38).</summary>
+    public bool Restored { get; internal set; }
+
     public DownloadRecord? Record { get; internal set; }
 
     public bool IsFinished => State is DownloadState.Completed or DownloadState.AlreadyDownloaded or DownloadState.Failed or DownloadState.Cancelled;
@@ -49,6 +55,7 @@ public sealed class DownloadItem
         _cts = new CancellationTokenSource();
         State = DownloadState.Queued;
         Error = null;
+        Restarted = false;
     }
 }
 
@@ -116,6 +123,49 @@ public sealed class DownloadQueue
         Start(item);
     }
 
+    /// <summary>
+    /// FR-38: недокачанные и неудачные загрузки прошлого запуска — в очередь как «ошибка» с «Повторить» и «Удалить»;
+    /// повтор докачивает <c>.part</c>. Брошенные старше 7 дней удаляет <see cref="Downloader.RestorePending"/>.
+    /// </summary>
+    public IReadOnlyList<DownloadItem> Restore()
+    {
+        var restored = new List<DownloadItem>();
+        foreach (var p in _downloader.RestorePending())
+        {
+            lock (_lock)
+            {
+                if (_items.Any(i => string.Equals(i.Request.Url, p.Request.Url, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+            }
+
+            var item = new DownloadItem(p.Request)
+            {
+                State = DownloadState.Failed,
+                BytesDone = p.BytesDone,
+                BytesTotal = p.Request.ExpectedSize,
+                Error = p.Error ?? Localization.L.T("DownloadQueue.Interrupted", $"Загрузка прервана (YakUI был закрыт)."),
+                Restored = true,
+            };
+            lock (_lock)
+                _items.Add(item);
+            restored.Add(item);
+            Changed?.Invoke(item);
+        }
+
+        return restored;
+    }
+
+    /// <summary>«Удалить» (FR-38): завершённую или неудачную загрузку — из очереди, её <c>.part</c> — с диска.</summary>
+    public void Remove(DownloadItem item)
+    {
+        if (!item.IsFinished)
+            return;
+        lock (_lock)
+            _items.Remove(item);
+        if (item.State is not (DownloadState.Completed or DownloadState.AlreadyDownloaded))
+            _downloader.DiscardPart(item.Request);
+    }
+
     /// <summary>Убрать завершённые элементы из списка очереди (файлы в библиотеке остаются).</summary>
     public void ClearFinished()
     {
@@ -158,6 +208,8 @@ public sealed class DownloadQueue
             {
                 item.BytesDone = p.Done;
                 item.BytesTotal = p.Total;
+                if (p.Restarted)
+                    item.Restarted = true;
                 if (p.Verifying)
                     item.State = DownloadState.Verifying;
                 Changed?.Invoke(item);

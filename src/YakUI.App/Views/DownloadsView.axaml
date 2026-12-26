@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:YakUI.App.Controls"
              xmlns:vm="using:YakUI.App.ViewModels"
              xmlns:r="using:YakUI.App.Resources"
              x:Class="YakUI.App.Views.DownloadsView"
@@ -7,8 +8,11 @@
 
   <UserControl.Styles>
     <Style Selector="TextBlock.section">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="LetterSpacing" Value="1.1" />
+      <Setter Property="Foreground" Value="{DynamicResource Text2}" />
+      <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
   </UserControl.Styles>
 
@@ -21,60 +25,77 @@
 
     <!-- Очередь (FR-38). -->
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
-      <TextBlock Classes="section" Text="{x:Static r:Strings.Dl_Queue}" />
+      <TextBlock Classes="section" Text="{Binding Source={x:Static r:Strings.Dl_Queue}, Converter={StaticResource Upper}}" />
       <Button Grid.Column="1" Content="{x:Static r:Strings.Dl_ClearFinished}" Command="{Binding ClearFinishedCommand}" />
     </Grid>
-    <Panel Grid.Row="2" Margin="0,0,0,16">
-      <ListBox x:Name="QueueList" ItemsSource="{Binding Queue}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6">
+    <DockPanel Grid.Row="2" Margin="0,0,0,16">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,220,Auto,Auto,Auto" c:TableColumns.Key="downloads.queue.v2" c:TableColumns.IsHeader="True" Margin="15,0,15,4">
+        <TextBlock Grid.Column="0" Classes="colhead" Text="{Binding Source={x:Static r:Strings.Dl_ColFile}, Converter={StaticResource Upper}}" />
+        <TextBlock Grid.Column="1" Classes="colhead" Margin="12,0,0,0" Text="{Binding Source={x:Static r:Strings.Dl_ColProgress}, Converter={StaticResource Upper}}" />
+      </Grid>
+      <Panel>
+      <ListBox x:Name="QueueList" Classes="lines" ItemsSource="{Binding Queue}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:DownloadItemViewModel">
-            <Grid ColumnDefinitions="*,220,Auto,Auto" Margin="2,4">
+            <Grid ColumnDefinitions="*,220,Auto,Auto,Auto" c:TableColumns.Key="downloads.queue.v2" Margin="2,4">
               <StackPanel Spacing="2">
-                <TextBlock Text="{Binding Filename}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Filename}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Filename}" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBlock Classes="muted" FontSize="12" Text="{Binding PackageText}" />
                   <TextBlock Classes="muted" FontSize="12" Text="{Binding StateText}" />
                   <TextBlock Classes="muted" FontSize="12" Text="{Binding SizeText}" />
                 </StackPanel>
+                <TextBlock FontSize="12" Foreground="{DynamicResource Rust}" Text="{Binding Note}" TextWrapping="Wrap"
+                           IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock FontSize="12" Foreground="{DynamicResource StatusIncompatibleFg}" Text="{Binding Error}" TextWrapping="Wrap"
                            IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
               <ProgressBar Grid.Column="1" Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}" VerticalAlignment="Center" Margin="12,0" />
               <Button Grid.Column="2" Content="{x:Static r:Strings.Dl_Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}" Margin="0,0,6,0" />
-              <Button Grid.Column="3" Content="{x:Static r:Strings.Dl_Retry}" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" />
+              <Button Grid.Column="3" Content="{x:Static r:Strings.Dl_Retry}" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" Margin="0,0,6,0" />
+              <Button Grid.Column="4" Content="{x:Static r:Strings.Dl_Remove}" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
       <TextBlock Classes="muted" Text="{x:Static r:Strings.Dl_QueueEmpty}" IsVisible="{Binding IsQueueEmpty}"
                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-    </Panel>
+      </Panel>
+    </DockPanel>
 
     <!-- Библиотека (FR-35, FR-37). -->
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
-      <TextBlock Classes="section" Text="{x:Static r:Strings.Dl_Library}" />
+      <TextBlock Classes="section" Text="{Binding Source={x:Static r:Strings.Dl_Library}, Converter={StaticResource Upper}}" />
       <Button Grid.Column="1" x:Name="RevealButton" Content="{x:Static r:Strings.Dl_Reveal}" Command="{Binding RevealCommand}" Margin="0,0,8,0" />
       <Button Grid.Column="2" x:Name="DeleteButton" Content="{x:Static r:Strings.Dl_Delete}" Command="{Binding DeleteCommand}" />
     </Grid>
-    <Panel Grid.Row="4">
-      <ListBox x:Name="LibraryList" ItemsSource="{Binding Library}" SelectedItem="{Binding SelectedFile}"
-               BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6">
+    <DockPanel Grid.Row="4">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,140,90,170,120" c:TableColumns.Key="downloads.library" c:TableColumns.IsHeader="True" Margin="15,0,15,4">
+        <TextBlock Grid.Column="0" Classes="colhead" Text="{Binding Source={x:Static r:Strings.Dl_ColFile}, Converter={StaticResource Upper}}" />
+        <TextBlock Grid.Column="1" Classes="colhead" Text="{Binding Source={x:Static r:Strings.Dl_ColTag}, Converter={StaticResource Upper}}" />
+        <TextBlock Grid.Column="2" Classes="colhead center" Text="{Binding Source={x:Static r:Strings.Dl_ColSize}, Converter={StaticResource Upper}}" />
+        <TextBlock Grid.Column="3" Classes="colhead center" Text="{Binding Source={x:Static r:Strings.Dl_ColDate}, Converter={StaticResource Upper}}" />
+        <TextBlock Grid.Column="4" Classes="colhead center" Text="SHA-256" />
+      </Grid>
+      <Panel>
+      <ListBox x:Name="LibraryList" Classes="lines" ItemsSource="{Binding Library}" SelectedItem="{Binding SelectedFile}"
+               Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:LibraryRowViewModel">
-            <Grid ColumnDefinitions="*,140,90,170,120" Margin="2,2">
+            <Grid ColumnDefinitions="*,140,90,170,120" c:TableColumns.Key="downloads.library" Margin="2,2">
               <StackPanel>
-                <TextBlock Text="{Binding Filename}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Filename}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Filename}" />
                 <TextBlock Classes="muted" FontSize="12" Text="{Binding PackageText}" />
                 <TextBlock FontSize="12" Foreground="{DynamicResource StatusIncompatibleFg}" Text="{Binding MissingText}"
                            IsVisible="{Binding MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
-              <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Tag}" FontFamily="Consolas,Menlo,monospace" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="2" Text="{Binding Size}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="mono muted" FontSize="12" Text="{Binding Tag}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="num" Text="{Binding Size}" />
               <StackPanel Grid.Column="3" VerticalAlignment="Center" ToolTip.Tip="{Binding ServerDate}">
-                <TextBlock Text="{Binding PublishedText}" />
-                <TextBlock Classes="muted" Text="{Binding Date}" FontSize="12" />
+                <TextBlock Classes="num" Text="{Binding PublishedText}" />
+                <TextBlock Classes="num muted" Text="{Binding Date}" />
               </StackPanel>
-              <TextBlock Grid.Column="4" Classes="muted" Text="{Binding ShortSha}" FontFamily="Consolas,Menlo,monospace" VerticalAlignment="Center"
+              <TextBlock Grid.Column="4" Classes="num muted" Text="{Binding ShortSha}"
                          ToolTip.Tip="{Binding Record.Sha256}" />
             </Grid>
           </DataTemplate>
@@ -82,6 +103,7 @@
       </ListBox>
       <TextBlock Classes="muted" Text="{x:Static r:Strings.Dl_LibraryEmpty}" IsVisible="{Binding IsLibraryEmpty}"
                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-    </Panel>
+      </Panel>
+    </DockPanel>
   </Grid>
 </UserControl>

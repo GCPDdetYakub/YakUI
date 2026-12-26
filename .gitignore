@@ -1,0 +1,10 @@
+# Сборка
+bin/
+obj/
+TestResults/
+artifacts/
+*.user
+.vs/
+
+# Отчёт collect_env (сведения о машине)
+env_report.txt

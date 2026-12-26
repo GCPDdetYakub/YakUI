@@ -5,15 +5,59 @@ using YakUI.Core.Platform;
 namespace YakUI.Platform.Windows;
 
 /// <summary>
-/// Запуск процессов. Вывод читается как UTF-8; если в нём окажутся искажённые символы (например, в имени
-/// пользователя), ядро на это не опирается — из путей берётся только окончание <c>packages\&lt;N.0&gt;</c>.
+/// Запуск процессов. Вывод читается байтами: корректный UTF-8 — как UTF-8, иначе — в OEM-кодировке консоли
+/// (cp866 у русской Windows): так yak 0.13 (.NET Framework) пишет сообщения об ошибках (п. 12б 0.4.8).
 /// </summary>
 public sealed class WindowsProcessRunner : IProcessRunner
 {
-    public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken = default) =>
-        RunAsync(fileName, arguments, timeout, null, cancellationToken);
+    static WindowsProcessRunner() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
-    public async Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, IReadOnlyDictionary<string, string?>? environment, CancellationToken cancellationToken = default)
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint GetOEMCP();
+
+    private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
+
+    /// <summary>Байты вывода → текст: строгий UTF-8, при ошибке — OEM-кодовая страница (иначе cp866).</summary>
+    public static string Decode(byte[] bytes, int? oemCodePage = null)
+    {
+        try
+        {
+            return StrictUtf8.GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            int cp;
+            try
+            {
+                cp = oemCodePage ?? (int)GetOEMCP();
+            }
+            catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+            {
+                cp = 866;
+            }
+
+            try
+            {
+                return Encoding.GetEncoding(cp).GetString(bytes);
+            }
+            catch (Exception e) when (e is ArgumentException or NotSupportedException)
+            {
+                return Encoding.UTF8.GetString(bytes);
+            }
+        }
+    }
+
+    private static async Task<string> ReadAllAsync(Stream s)
+    {
+        using var ms = new MemoryStream();
+        await s.CopyToAsync(ms).ConfigureAwait(false);
+        return Decode(ms.ToArray());
+    }
+
+    public Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken = default) =>
+        RunInAsync(fileName, arguments, Path.GetDirectoryName(fileName) ?? Environment.CurrentDirectory, timeout, cancellationToken);
+
+    public async Task<ProcessResult> RunInAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, TimeSpan timeout, CancellationToken cancellationToken = default)
     {
         var psi = new ProcessStartInfo(fileName)
         {
@@ -22,27 +66,18 @@ public sealed class WindowsProcessRunner : IProcessRunner
             RedirectStandardError = true,
             RedirectStandardInput = true,
             CreateNoWindow = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            WorkingDirectory = Path.GetDirectoryName(fileName) ?? Environment.CurrentDirectory,
+            WorkingDirectory = workingDirectory,
         };
         foreach (var a in arguments)
             psi.ArgumentList.Add(a);
-        foreach (var (name, value) in environment ?? new Dictionary<string, string?>())
-        {
-            if (value is null)
-                psi.Environment.Remove(name);
-            else
-                psi.Environment[name] = value;
-        }
 
         var sw = Stopwatch.StartNew();
         using var process = new Process { StartInfo = psi };
         process.Start();
         process.StandardInput.Close(); // yak не должен ждать ввода
 
-        var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-        var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        var stdout = ReadAllAsync(process.StandardOutput.BaseStream);
+        var stderr = ReadAllAsync(process.StandardError.BaseStream);
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(timeout);

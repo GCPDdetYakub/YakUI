@@ -48,7 +48,7 @@ public sealed class DatabaseBusyException : Exception
 /// </summary>
 public sealed class YakUiDatabase : IDisposable
 {
-    public const int SchemaVersion = 11;
+    public const int SchemaVersion = 13;
 
     private const int SqliteCorrupt = 11;
     private const int SqliteNotADb = 26;
@@ -73,6 +73,22 @@ public sealed class YakUiDatabase : IDisposable
             // Освободить файл, чтобы не держать его дольше, чем нужно.
             _connection.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>Копия важных таблиц вне базы (переживает карантин); null — не ведётся (тесты, CLI без окна).</summary>
+    public DurableState? Durable { get; set; }
+
+    /// <summary>Таблица изменена: обновить её копию вне базы. Сбой записи копии не мешает операции.</summary>
+    internal void Changed(string table)
+    {
+        try
+        {
+            Durable?.Save(table);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // следующая запись повторит попытку
         }
     }
 
@@ -578,6 +594,28 @@ public sealed class YakUiDatabase : IDisposable
         ALTER TABLE installs ADD COLUMN source TEXT NOT NULL DEFAULT 'Catalog';
         ALTER TABLE installs ADD COLUMN source_file TEXT;
         """,
+
+        // v12: кэш разбора файлов плагинов (0.4.12): BaseID / импорты .ghuser, GUID и вкладки .gha — по пути, размеру и дате.
+        """
+        CREATE TABLE file_parse_cache (
+            path  TEXT NOT NULL COLLATE NOCASE,
+            kind  TEXT NOT NULL,
+            size  INTEGER NOT NULL,
+            mtime INTEGER NOT NULL,
+            value TEXT NOT NULL,
+            PRIMARY KEY (path, kind)
+        );
+        """,
+
+        // v13: строки списка плагинов Grasshopper 2, добавленные YakUI (0.4.19, FR-57f).
+        """
+        CREATE TABLE gh2_lines (
+            path       TEXT PRIMARY KEY COLLATE NOCASE,
+            target_key TEXT NOT NULL,
+            package    TEXT NOT NULL COLLATE NOCASE,
+            written    INTEGER NOT NULL
+        );
+        """,
     ];
 
     private void Execute(string sql) => WithConnection(c =>
@@ -587,5 +625,10 @@ public sealed class YakUiDatabase : IDisposable
         cmd.ExecuteNonQuery();
     });
 
-    public void Dispose() => _connection.Dispose();
+    /// <summary>Закрытие ждёт конца начатого запроса (0.4.17): иначе SQLite падал «Collection was modified» и ронял окно.</summary>
+    public void Dispose()
+    {
+        lock (_lock)
+            _connection.Dispose();
+    }
 }

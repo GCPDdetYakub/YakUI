@@ -21,14 +21,17 @@ public sealed record IconCheck(bool IsValid, IconFormat? Format, int Width, int 
 }
 
 /// <summary>
-/// Проверка картинки перед показом (FR-34c): PNG, JPEG, GIF, BMP или WebP по сигнатуре, файл ≤ 1 МБ, стороны ≤ 4096 px
-/// (защита от «бомб» при декодировании). GIF/BMP/WebP конвертируются в PNG, картинки больше <see cref="CacheSide"/> уменьшаются.
+/// Проверка картинки перед показом (FR-34c): PNG, JPEG, GIF, BMP, WebP или ICO по сигнатуре, файл ≤ 20 МБ, стороны ≤ 16384 px,
+/// не JPEG — не больше 64 млн пикселей (JPEG декодируется сразу уменьшенным; защита от «бомб» при декодировании). GIF/BMP/WebP конвертируются в PNG, картинки больше <see cref="CacheSide"/> уменьшаются.
 /// Размеры читаются из заголовка, без декодирования изображения.
 /// </summary>
 public static class IconValidator
 {
-    public const int MaxBytes = 1024 * 1024;
-    public const int MaxSide = 4096;
+    public const int MaxBytes = 20 * 1024 * 1024;
+    public const int MaxSide = 16384;
+
+    /// <summary>Предел пикселей для форматов, которые декодируются целиком (PNG, GIF, BMP, WebP, ICO).</summary>
+    public const long MaxPixels = 64_000_000;
 
     /// <summary>Больше этого по любой стороне — уменьшается до него с сохранением пропорций (FR-34c).</summary>
     public const int CacheSide = 256;
@@ -40,7 +43,7 @@ public static class IconValidator
         if (data.Length == 0)
             return Fail("пустой файл");
         if (data.Length > MaxBytes)
-            return Fail($"файл больше {MaxBytes / 1024} КБ");
+            return Fail($"файл больше {MaxBytes / 1024 / 1024} МБ");
 
         IconFormat format;
         int width, height;
@@ -85,6 +88,14 @@ public static class IconValidator
                 return Fail("повреждена таблица образов ICO");
             format = IconFormat.Ico;
         }
+        else if (TrimWhite(data).StartsWith("version https://git-lfs"u8))
+        {
+            return Fail("указатель Git LFS вместо картинки");
+        }
+        else if (TrimWhite(data).StartsWith("<"u8) && LooksLikeHtml(data))
+        {
+            return Fail("ссылка ведёт на веб-страницу, а не на картинку");
+        }
         else
         {
             return Fail("не PNG, JPEG, GIF, BMP, WebP или ICO");
@@ -94,9 +105,27 @@ public static class IconValidator
             return Fail("нулевой размер");
         if (width > MaxSide || height > MaxSide)
             return new IconCheck(false, format, width, height, $"размер {width}×{height} больше {MaxSide} px");
+        if (format != IconFormat.Jpeg && (long)width * height > MaxPixels)
+            return new IconCheck(false, format, width, height, $"размер {width}×{height} — больше {MaxPixels / 1_000_000} млн пикселей");
         return new IconCheck(true, format, width, height, null);
 
         static IconCheck Fail(string why) => new(false, null, 0, 0, why);
+    }
+
+    private static ReadOnlySpan<byte> TrimWhite(ReadOnlySpan<byte> d)
+    {
+        if (d.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
+            d = d[3..];
+        var i = 0;
+        while (i < d.Length && d[i] is 0x20 or 0x09 or 0x0D or 0x0A)
+            i++;
+        return d[i..];
+    }
+
+    private static bool LooksLikeHtml(ReadOnlySpan<byte> d)
+    {
+        var head = System.Text.Encoding.UTF8.GetString(d[..Math.Min(d.Length, 512)]);
+        return head.Contains("<!DOCTYPE html", StringComparison.OrdinalIgnoreCase) || head.Contains("<html", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

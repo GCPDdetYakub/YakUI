@@ -63,13 +63,20 @@ public sealed class StandardUninstaller
 
     public async Task<UninstallResult> UninstallAsync(RhinoTarget target, string name, CancellationToken ct = default)
     {
+        using var rir = RirLock.Enter(); // FR-57b
         var package = Find(target, name) ?? throw new InstallFailedException(L.T("StandardUninstaller.113", $"Пакет {name} не найден в профиле {target.DisplayName}."));
         var running = _processes.FindRunning(target.InstallPath).Count > 0;
         var versions = package.VersionDirectories;
         var yak = _library.SelectFor(target.Major);
 
         InstallMethod method;
-        if (yak is not null)
+        // FR-50 (0.4.19): имя папки не совпадает с именем в manifest.yml — yak знает пакет под именем из манифеста.
+        if (yak is not null && package.YakName is { } yakName && !yakName.Equals(package.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            YakToolLibrary.EnsureBinding(yak, target); // FR-19a
+            method = await UninstallRenamedAsync(yak, target, package, yakName, running, ct).ConfigureAwait(false);
+        }
+        else if (yak is not null)
         {
             YakToolLibrary.EnsureBinding(yak, target); // FR-19a
             var r = await _cli.UninstallAsync(yak.Path, package.Name, ct).ConfigureAwait(false);
@@ -87,7 +94,7 @@ public sealed class StandardUninstaller
                 throw new InstallFailedException(
                     L.T("StandardUninstaller.110", $"yak uninstall {package.Name}: код {r.ExitCode}{(r.TimedOut ? L.T("StandardUninstaller.109", $" (превышено время)") : "")}. ") +
                     (what.Count > 0 ? string.Join("; ", what) + ". " : "") +
-                    (running ? L.T("StandardUninstaller.108", $"Rhino запущен — возможно, файлы заняты; закройте Rhino и повторите. ") : "") + output);
+                    (running ? L.T("StandardUninstaller.108", $"Rhino запущен — возможно, файлы заняты; закройте Rhino и повторите. ") : "") + Cli.YakOutput.FirstLine(output));
             }
 
             method = InstallMethod.Yak;
@@ -101,9 +108,46 @@ public sealed class StandardUninstaller
         }
 
         foreach (var rec in _registry.ForPackage(StandardInstaller.TargetKey(target), package.Name))
+        {
+            // FR-57d: копии модулей Python в scripts — часть пакета, удаляются вместе с ним (если не нужны другой записи).
+            foreach (var link in rec.Links.Where(l => !_registry.All().Any(o => o.Id != rec.Id && o.Links.Contains(l, StringComparer.OrdinalIgnoreCase))))
+            {
+                try
+                {
+                    if (File.Exists(link))
+                        File.Delete(link);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // занят — останется; не мешает удалению пакета
+                }
+            }
+
             _registry.Remove(rec.Id);
+        }
+
         Journal(target, package.Name, versions, method == InstallMethod.Yak ? "yak" : "builtin", null);
         return new UninstallResult(method, package.Name, versions, running);
+    }
+
+    /// <summary>
+    /// Папка названа не так, как пакет в <c>manifest.yml</c>: <c>yak uninstall</c> по имени из манифеста, не вышло — удаление по
+    /// папке. Это же имя носит другая папка — yak не вызывается: он удалил бы её.
+    /// </summary>
+    private async Task<InstallMethod> UninstallRenamedAsync(YakTool yak, RhinoTarget target, ProfilePackage package, string yakName, bool running, CancellationToken ct)
+    {
+        var shared = _scanner.Scan(target.UserPackagesDirectory).Any(p => !p.Name.Equals(package.Name, StringComparison.OrdinalIgnoreCase)
+            && (p.Name.Equals(yakName, StringComparison.OrdinalIgnoreCase) || yakName.Equals(p.YakName, StringComparison.OrdinalIgnoreCase)));
+        if (!shared)
+        {
+            var r = await _cli.UninstallAsync(yak.Path, yakName, ct).ConfigureAwait(false);
+            if (Find(target, package.Name) is null)
+                return InstallMethod.Yak;
+            _log?.Warning($"yak uninstall {yakName}: код {r.ExitCode}, папка {package.Directory} осталась — удаление по папке.");
+        }
+
+        DeleteAtomically(target, package, running);
+        return InstallMethod.BuiltIn;
     }
 
     /// <summary>Без yak — только если каждую версию в профиле поставил встроенный установщик YakUI (FR-48, AD-10).</summary>
@@ -136,7 +180,7 @@ public sealed class StandardUninstaller
         var temp = Path.Combine(target.UserPackagesDirectory, DeletePrefix + Guid.NewGuid().ToString("N"));
         try
         {
-            Directory.Move(package.Directory, temp);
+            DirectoryMove.Run(package.Directory, temp);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

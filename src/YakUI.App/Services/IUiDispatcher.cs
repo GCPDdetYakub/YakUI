@@ -15,7 +15,13 @@ public sealed class AvaloniaUiDispatcher : IUiDispatcher
         if (Dispatcher.UIThread.CheckAccess())
             action();
         else
-            Dispatcher.UIThread.Post(action);
+            Dispatcher.UIThread.Post(() =>
+            {
+                // 0.4.17: операция, начатая до смены языка, пишет в окно уже на новом языке.
+                if (System.Globalization.CultureInfo.DefaultThreadCurrentUICulture is { } culture)
+                    System.Globalization.CultureInfo.CurrentUICulture = culture;
+                action();
+            });
     }
 }
 

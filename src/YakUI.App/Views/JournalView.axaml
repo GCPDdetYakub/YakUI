@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:YakUI.App.Controls"
              xmlns:vm="using:YakUI.App.ViewModels"
              xmlns:r="using:YakUI.App.Resources"
              x:Class="YakUI.App.Views.JournalView"
@@ -7,9 +8,11 @@
 
   <UserControl.Styles>
     <Style Selector="TextBlock.head">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="LetterSpacing" Value="1.1" />
+      <Setter Property="Foreground" Value="{DynamicResource Text2}" />
+      <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
     <Style Selector="TextBlock.error">
       <Setter Property="Foreground" Value="{DynamicResource StatusIncompatibleFg}" />
@@ -18,20 +21,23 @@
 
   <DockPanel>
     <!-- Фильтр: вид операции, текст, только ошибки (FR-90). -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="180,300,Auto,*,Auto,Auto" Margin="0,0,0,10">
+    <!-- Вторая строка панели — флажок, счётчик и кнопки: подсказка поиска не обрезается в узком окне (design 7). -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="180,*,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,10">
       <ComboBox Grid.Column="0" x:Name="KindCombo" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" HorizontalAlignment="Stretch" />
-      <TextBox Grid.Column="1" x:Name="JournalFilter" Text="{Binding FilterText}" Watermark="{x:Static r:Strings.Jr_Filter}" Margin="8,0,0,0" />
-      <CheckBox Grid.Column="2" Content="{x:Static r:Strings.Jr_OnlyErrors}" IsChecked="{Binding OnlyErrors}" Margin="12,0,0,0" />
-      <TextBlock Grid.Column="3" Classes="muted" Text="{Binding CountText}" VerticalAlignment="Center" Margin="16,0" />
-      <Button Grid.Column="4" x:Name="JournalRefresh" Content="{x:Static r:Strings.Inst_Refresh}" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
-      <Button Grid.Column="5" Content="{x:Static r:Strings.Jr_OpenLogs}" Command="{Binding OpenLogsCommand}" />
+      <TextBox Grid.Column="1" x:Name="JournalFilter" Text="{Binding FilterText}" Watermark="{x:Static r:Strings.Jr_Filter}" Margin="8,0,0,0" Grid.ColumnSpan="5" HorizontalAlignment="Stretch" />
+      <StackPanel Grid.Row="1" Grid.ColumnSpan="6" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+        <CheckBox Content="{x:Static r:Strings.Jr_OnlyErrors}" IsChecked="{Binding OnlyErrors}" />
+        <TextBlock Classes="muted" Text="{Binding CountText}" VerticalAlignment="Center" Margin="8,0,8,0" />
+        <Button x:Name="JournalRefresh" Content="{x:Static r:Strings.Inst_Refresh}" Command="{Binding RefreshCommand}" />
+        <Button Content="{x:Static r:Strings.Jr_OpenLogs}" Command="{Binding OpenLogsCommand}" />
+      </StackPanel>
     </Grid>
 
     <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding Message}" Margin="0,0,0,8"
                IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
     <!-- Подробности выбранной записи: аргументы и вывод yak (FR-16). -->
-    <Border DockPanel.Dock="Bottom" Height="230" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6" Margin="0,10,0,0">
+    <Border DockPanel.Dock="Bottom" Height="230" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Margin="0,10,0,0">
       <Panel>
         <TextBox x:Name="JournalDetails" Text="{Binding SelectedRow.DetailsText, FallbackValue=''}" IsReadOnly="True" AcceptsReturn="True"
                  TextWrapping="NoWrap" FontFamily="Consolas, Cascadia Mono, monospace" FontSize="12" BorderThickness="0"
@@ -41,26 +47,26 @@
       </Panel>
     </Border>
 
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="150,110,*,140,60,80" Margin="8,0,8,4">
-      <TextBlock Grid.Column="0" Classes="head" Text="{x:Static r:Strings.Jr_ColTime}" />
-      <TextBlock Grid.Column="1" Classes="head" Text="{x:Static r:Strings.Jr_ColKind}" />
-      <TextBlock Grid.Column="2" Classes="head" Text="{x:Static r:Strings.Jr_ColAction}" />
-      <TextBlock Grid.Column="3" Classes="head" Text="{x:Static r:Strings.Jr_ColResult}" />
-      <TextBlock Grid.Column="4" Classes="head" Text="{x:Static r:Strings.Jr_ColCode}" />
-      <TextBlock Grid.Column="5" Classes="head" Text="{x:Static r:Strings.Jr_ColDuration}" />
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="150,110,*,140,60,80" c:TableColumns.Key="journal" c:TableColumns.IsHeader="True" Margin="13,0,13,4">
+      <TextBlock Grid.Column="0" Classes="head center" Text="{Binding Source={x:Static r:Strings.Jr_ColTime}, Converter={StaticResource Upper}}" />
+      <TextBlock Grid.Column="1" Classes="head" Text="{Binding Source={x:Static r:Strings.Jr_ColKind}, Converter={StaticResource Upper}}" />
+      <TextBlock Grid.Column="2" Classes="head" Text="{Binding Source={x:Static r:Strings.Jr_ColAction}, Converter={StaticResource Upper}}" />
+      <TextBlock Grid.Column="3" Classes="head" Text="{Binding Source={x:Static r:Strings.Jr_ColResult}, Converter={StaticResource Upper}}" />
+      <TextBlock Grid.Column="4" Classes="head center" Text="{Binding Source={x:Static r:Strings.Jr_ColCode}, Converter={StaticResource Upper}}" />
+      <TextBlock Grid.Column="5" Classes="head center" Text="{Binding Source={x:Static r:Strings.Jr_ColDuration}, Converter={StaticResource Upper}}" />
     </Grid>
 
-    <ListBox x:Name="JournalList" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
-             BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6">
+    <ListBox x:Name="JournalList" Classes="lines" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+             Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="vm:JournalRowViewModel">
-          <Grid ColumnDefinitions="150,110,*,140,60,80">
-            <TextBlock Grid.Column="0" Text="{Binding Time}" FontSize="12" />
+          <Grid ColumnDefinitions="150,110,*,140,60,80" c:TableColumns.Key="journal">
+            <TextBlock Grid.Column="0" Classes="num" Text="{Binding Time}" />
             <TextBlock Grid.Column="1" Text="{Binding Kind}" FontSize="12" />
             <TextBlock Grid.Column="2" Text="{Binding Action}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Action}" />
             <TextBlock Grid.Column="3" Text="{Binding Result}" FontSize="12" Classes.error="{Binding IsError}" />
-            <TextBlock Grid.Column="4" Text="{Binding CodeText}" FontSize="12" Classes.error="{Binding IsError}" />
-            <TextBlock Grid.Column="5" Text="{Binding DurationText}" FontSize="12" Classes="muted" />
+            <TextBlock Grid.Column="4" Classes="num" Text="{Binding CodeText}" Classes.error="{Binding IsError}" />
+            <TextBlock Grid.Column="5" Classes="num muted" Text="{Binding DurationText}" />
           </Grid>
         </DataTemplate>
       </ListBox.ItemTemplate>

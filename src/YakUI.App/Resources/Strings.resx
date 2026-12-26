@@ -59,17 +59,15 @@
   <data name="Placeholder_CurrentTarget" xml:space="preserve"><value>Выбранная цель</value></data>
   <data name="Cat_SearchWatermark" xml:space="preserve"><value>Поиск по имени, описанию, ключевым словам и авторам</value></data>
   <data name="Cat_Sort" xml:space="preserve"><value>Сортировка</value></data>
-  <data name="Cat_SortName" xml:space="preserve"><value>по имени</value></data>
-  <data name="Cat_SortDownloads" xml:space="preserve"><value>по загрузкам (всего)</value></data>
-  <data name="Cat_SortMonth" xml:space="preserve"><value>по загрузкам за месяц</value></data>
-  <data name="Cat_SortUpdated" xml:space="preserve"><value>по дате обновления</value></data>
-  <data name="Cat_SortCreated" xml:space="preserve"><value>по дате создания</value></data>
+  <data name="Cat_SortName" xml:space="preserve"><value>По имени</value></data>
+  <data name="Cat_SortUpdated" xml:space="preserve"><value>Дата обновления</value></data>
+  <data name="Cat_SortCreated" xml:space="preserve"><value>Дата создания</value></data>
   <data name="Cat_Descending" xml:space="preserve"><value>по убыванию</value></data>
   <data name="Cat_Statuses" xml:space="preserve"><value>Совместимость:</value></data>
   <data name="Cat_Platform" xml:space="preserve"><value>Платформа:</value></data>
   <data name="Cat_HidePrerelease" xml:space="preserve"><value>Скрыть пре-релизы</value></data>
-  <data name="Cat_OnlyInstalled" xml:space="preserve"><value>только установленные</value></data>
-  <data name="Cat_OnlyWithUpdate" xml:space="preserve"><value>есть обновление</value></data>
+  <data name="Cat_OnlyInstalled" xml:space="preserve"><value>Только установленные</value></data>
+  <data name="Cat_OnlyWithUpdate" xml:space="preserve"><value>Есть обновление</value></data>
   <data name="Cat_FilterOff" xml:space="preserve"><value>Выбрана «Любая версия»: фильтр совместимости выключен.</value></data>
   <data name="Cat_Count" xml:space="preserve"><value>Показано {0} из {1}</value></data>
   <data name="Cat_CountPending" xml:space="preserve"><value>Показано {0} из {1} · совместимость уточняется у {2}</value></data>
@@ -89,11 +87,9 @@
   <data name="Cat_Keywords" xml:space="preserve"><value>Ключевые слова</value></data>
   <data name="Cat_VersionsCount" xml:space="preserve"><value>Версий в каталоге</value></data>
 
-  <data name="Status_Native" xml:space="preserve"><value>Нативный</value></data>
-  <data name="Status_Backward" xml:space="preserve"><value>Совместимый снизу</value></data>
-  <data name="Status_Unrestricted" xml:space="preserve"><value>Без ограничений</value></data>
-  <data name="Status_Incompatible" xml:space="preserve"><value>Несовместимый</value></data>
   <data name="Status_Unknown" xml:space="preserve"><value>Неизвестно</value></data>
+  <data name="Status_RefineFailed" xml:space="preserve"><value>не удалось уточнить</value></data>
+  <data name="Status_FailedTip" xml:space="preserve"><value>Версии не загрузились: {0} Перепроверка — при следующем обновлении каталога (F5).</value></data>
   <data name="Status_Pending" xml:space="preserve"><value>уточняется</value></data>
   <data name="Status_NoFilter" xml:space="preserve"><value>—</value></data>
   <data name="Status_BackwardHint" xml:space="preserve"><value>Собран под более старую версию Rhino; работа не гарантируется.</value></data>
@@ -128,13 +124,14 @@
   <data name="Card_Download" xml:space="preserve"><value>Скачать .yak</value></data>
   <data name="Card_Food4Rhino" xml:space="preserve"><value>Найти на Food4Rhino</value></data>
   <data name="Card_Loading" xml:space="preserve"><value>Загружаю версии…</value></data>
-  <data name="Card_LoadFailed" xml:space="preserve"><value>Версии недоступны: {0}</value></data>
-  <data name="Card_Offline" xml:space="preserve"><value>Сервер недоступен — данные из кэша.</value></data>
+  <data name="Card_LoadFailed" xml:space="preserve"><value>Сервер не ответил: {0}.</value></data>
+  <data name="Card_Offline" xml:space="preserve"><value>Показаны данные из кэша.</value></data>
   <data name="Inst_Refresh" xml:space="preserve"><value>Обновить</value></data>
   <data name="Inst_Filter" xml:space="preserve"><value>Фильтр по имени</value></data>
   <data name="Inst_NotInstalledTarget" xml:space="preserve"><value>Rhino {0} не установлен на этом компьютере — показывать нечего. Выберите установленный Rhino или «Любая версия» для сводки.</value></data>
   <data name="Inst_Count" xml:space="preserve"><value>Пакетов: {0}</value></data>
   <data name="Inst_CountWithUpdates" xml:space="preserve"><value>Пакетов: {0} · с обновлением: {1}</value></data>
+  <data name="Inst_ScanStatus" xml:space="preserve"><value>Сканирование {0} · читаю профиль пакетов и yak list</value></data>
   <data name="Inst_Loading" xml:space="preserve"><value>Читаю профиль пакетов и yak list…</value></data>
   <data name="Inst_Empty" xml:space="preserve"><value>Пакетов не найдено.</value></data>
   <data name="Inst_Running" xml:space="preserve"><value>{0} запущен ({1}): изменения применятся после перезапуска.</value></data>
@@ -144,23 +141,23 @@
   <data name="Inst_SourceUser" xml:space="preserve"><value>профиль пользователя</value></data>
   <data name="Inst_SourceAllUsers" xml:space="preserve"><value>для всех (только чтение)</value></data>
   <data name="Inst_StatusActive" xml:space="preserve"><value>активен</value></data>
+  <data name="Inst_StatusPendingRemoval" xml:space="preserve"><value>ожидает удаления</value></data>
   <data name="Inst_StatusPendingRestart" xml:space="preserve"><value>ожидает перезапуска</value></data>
   <data name="Inst_StatusUnknown" xml:space="preserve"><value>версия не определена</value></data>
   <data name="Inst_Inactive" xml:space="preserve"><value>неактивные: {0}</value></data>
   <data name="Inst_MissingInYakList" xml:space="preserve"><value>нет в yak list</value></data>
   <data name="Inst_MissingInProfile" xml:space="preserve"><value>есть в yak list ({0}), нет в профиле</value></data>
-  <data name="Inst_VersionMismatch" xml:space="preserve"><value>yak list: {0}</value></data>
+  <data name="Inst_VersionMismatch" xml:space="preserve"><value>Версия в папке ({0}) не совпадает с версией для Rhino ({1}) — Rhino может не загрузить плагин</value></data>
   <data name="Inst_NotInCatalog" xml:space="preserve"><value>нет в каталоге</value></data>
   <data name="Inst_OpenFolder" xml:space="preserve"><value>Открыть папку</value></data>
   <data name="Inst_ShowInCatalog" xml:space="preserve"><value>Показать в каталоге</value></data>
   <data name="Inst_Remove" xml:space="preserve"><value>Удалить</value></data>
   <data name="Inst_ColName" xml:space="preserve"><value>Пакет</value></data>
   <data name="Inst_ColVersion" xml:space="preserve"><value>Версия</value></data>
-  <data name="Inst_ColSource" xml:space="preserve"><value>Источник</value></data>
-  <data name="Inst_ColKind" xml:space="preserve"><value>Тип</value></data>
   <data name="Inst_ColStatus" xml:space="preserve"><value>Статус</value></data>
   <data name="Inst_ColUpdate" xml:space="preserve"><value>Обновление</value></data>
   <data name="Inst_AllTargets" xml:space="preserve"><value>Сводка по всем установленным Rhino</value></data>
+  <data name="Dlg_Close" xml:space="preserve"><value>Закрыть</value></data>
   <data name="Dlg_Cancel" xml:space="preserve"><value>Отмена</value></data>
   <data name="Dl_Folder" xml:space="preserve"><value>Папка загрузок: {0}</value></data>
   <data name="Dl_OpenFolder" xml:space="preserve"><value>Открыть папку</value></data>
@@ -171,6 +168,12 @@
   <data name="Dl_LibraryEmpty" xml:space="preserve"><value>Скачанных файлов нет.</value></data>
   <data name="Dl_Cancel" xml:space="preserve"><value>Отменить</value></data>
   <data name="Dl_Retry" xml:space="preserve"><value>Повторить</value></data>
+  <data name="Dl_StatusMb" xml:space="preserve"><value>{0:0.0} / {1:0.0} МБ</value></data>
+  <data name="Dl_StatusOne" xml:space="preserve"><value>ЗАГРУЗКА {0}</value></data>
+  <data name="Dl_StatusMany" xml:space="preserve"><value>ЗАГРУЗКА {0} ИЗ {1}</value></data>
+  <data name="Dl_StatusError" xml:space="preserve"><value>ЗАГРУЗКА: ОШИБКА {0}</value></data>
+  <data name="Dl_Remove" xml:space="preserve"><value>Удалить</value></data>
+  <data name="Dl_Restarted" xml:space="preserve"><value>Сервер не умеет продолжать загрузку с места обрыва — файл скачивается заново.</value></data>
   <data name="Dl_Reveal" xml:space="preserve"><value>Показать в папке</value></data>
   <data name="Dl_Delete" xml:space="preserve"><value>Удалить файл</value></data>
   <data name="Dl_DeleteTitle" xml:space="preserve"><value>Удаление файла</value></data>
@@ -183,7 +186,6 @@
   <data name="Dl_State_Failed" xml:space="preserve"><value>ошибка</value></data>
   <data name="Dl_State_Cancelled" xml:space="preserve"><value>отменено</value></data>
   <data name="Dl_Missing" xml:space="preserve"><value>файл удалён вне YakUI</value></data>
-  <data name="Card_DownloadAll" xml:space="preserve"><value>Скачать все дистрибутивы</value></data>
   <data name="Card_DownloadQueued" xml:space="preserve"><value>Добавлено в загрузки: {0}</value></data>
   <data name="Card_NothingToDownload" xml:space="preserve"><value>Нет подходящего дистрибутива для скачивания.</value></data>
   <data name="Card_FileGone" xml:space="preserve"><value>Файл удалён с сервера.</value></data>
@@ -274,18 +276,6 @@ YakUI будет запускать именно этот файл (по SHA-256
   <data name="Card_GhUserObjects" xml:space="preserve"><value>Пользовательские объекты (.ghuser)</value></data>
   <data name="Card_GhDefinitions" xml:space="preserve"><value>Определения (.gh, .ghx)</value></data>
   <data name="Card_FilesCount" xml:space="preserve"><value>{0} файлов</value></data>
-  <data name="Net_Title" xml:space="preserve"><value>Сеть</value></data>
-  <data name="Net_ModeSystem" xml:space="preserve"><value>Системный (как в Windows)</value></data>
-  <data name="Net_ModeNone" xml:space="preserve"><value>Без прокси</value></data>
-  <data name="Net_ModeManual" xml:space="preserve"><value>Вручную</value></data>
-  <data name="Net_Apply" xml:space="preserve"><value>Применить</value></data>
-  <data name="Net_Check" xml:space="preserve"><value>Проверить соединение</value></data>
-  <data name="Net_Checking" xml:space="preserve"><value>Проверка…</value></data>
-  <data name="Net_Applied" xml:space="preserve"><value>Настройки сети применены: новые запросы идут по выбранному режиму.</value></data>
-  <data name="Net_BadAddress" xml:space="preserve"><value>Адрес прокси: «хост:порт» или «socks5://хост:порт».</value></data>
-  <data name="Net_StepOk" xml:space="preserve"><value>✓ {0}: {1}</value></data>
-  <data name="Net_StepFailed" xml:space="preserve"><value>✗ {0}: {1}</value></data>
-  <data name="Net_Hint" xml:space="preserve"><value>Режим применяется сразу ко всем запросам YakUI (каталог, файлы .yak, иконки) и передаётся yak.exe через переменные окружения. Логин и пароль прокси не поддерживаются. yak из Rhino 7 работает на .NET Framework и SOCKS может не поддерживать; для установки это не важно — yak ставит пакет из файла, уже скачанного YakUI.</value></data>
   <data name="Lc_AutoUpdateOn" xml:space="preserve"><value>{0}: в «Диспетчере пакетов» Rhino включено «Automatically update packages when Rhino starts» — при запуске Rhino сам обновит пакеты, в том числе закреплённые в YakUI.</value></data>
   <data name="Lc_ConfirmChange" xml:space="preserve"><value>Сменить версию {0}: {1} → {2} в {3}?</value></data>
   <data name="Lc_Newest" xml:space="preserve"><value>самую новую подходящую</value></data>
@@ -294,7 +284,7 @@ YakUI будет запускать именно этот файл (по SHA-256
   <data name="Lc_ChangeTitle" xml:space="preserve"><value>Смена версии</value></data>
   <data name="Lc_ChangeButton" xml:space="preserve"><value>Сменить</value></data>
   <data name="Lc_Changed" xml:space="preserve"><value>{0}: {1} → {2} ({3}).</value></data>
-  <data name="Lc_ChangeFailed" xml:space="preserve"><value>Смена версии не выполнена: {0}</value></data>
+  <data name="Lc_ChangeFailed" xml:space="preserve"><value>Не удалось сменить версию: {0}</value></data>
   <data name="Lc_PinTitle" xml:space="preserve"><value>Закрепить версию</value></data>
   <data name="Lc_PinButton" xml:space="preserve"><value>Закрепить</value></data>
   <data name="Lc_PinAutoUpdateWarning" xml:space="preserve"><value>Закрепить {0} {1} в {2}?
@@ -325,7 +315,7 @@ YakUI будет запускать именно этот файл (по SHA-256
   <data name="Lc_Updating" xml:space="preserve"><value>Обновление пакетов в {0}</value></data>
   <data name="Lc_Changing" xml:space="preserve"><value>Смена версии {0} → {1}</value></data>
   <data name="Un_ConfirmMany" xml:space="preserve"><value>Удалить {0} пакетов из {1}? Будут удалены все версии:</value></data>
-  <data name="Card_Pin" xml:space="preserve"><value>Закрепить версию</value></data>
+  <data name="Card_Pin" xml:space="preserve"><value>Закрепить</value></data>
   <data name="Card_Unpin" xml:space="preserve"><value>Открепить</value></data>
   <data name="Set_YakCheck" xml:space="preserve"><value>Проверить обновления yak</value></data>
   <data name="Set_OpenWizard" xml:space="preserve"><value>Мастер первого запуска…</value></data>
@@ -359,6 +349,8 @@ YakUI будет запускать именно этот файл (по SHA-256
   <data name="Wiz_Finish" xml:space="preserve"><value>Готово</value></data>
   <data name="Wiz_Skip" xml:space="preserve"><value>Пропустить</value></data>
   <data name="Wiz_NoRhino" xml:space="preserve"><value>Установленные Rhino 6+ не найдены. Каталог, загрузки и инспекция работают и без Rhino.</value></data>
+  <data name="Io_CatalogAsManual" xml:space="preserve"><value>Этот пакет есть в каталоге Rhino Packages: установленный не как пакет, он не будет проверяться на обновления и станет manual.</value></data>
+  <data name="Io_RhpOnlyPackage" xml:space="preserve"><value>В архиве есть плагины Rhino (.rhp) — они заработают только при установке как пакет.</value></data>
   <data name="Io_WindowTitle" xml:space="preserve"><value>Установка</value></data>
   <data name="Io_Title" xml:space="preserve"><value>Установить {0} {1} для {2}</value></data>
   <data name="Io_ModeStandard" xml:space="preserve"><value>Стандартный профиль</value></data>
@@ -370,7 +362,6 @@ YakUI будет запускать именно этот файл (по SHA-256
   <data name="Io_Folder" xml:space="preserve"><value>Папка</value></data>
   <data name="Io_OtherFolder" xml:space="preserve"><value>Другая папка…</value></data>
   <data name="Io_NoRoots" xml:space="preserve"><value>Пользовательские папки добавляются в «Настройках» ⚙ или кнопкой «Другая папка…».</value></data>
-  <data name="Io_GhLinkShared" xml:space="preserve"><value>Ссылка .ghlink в Grasshopper\Libraries действует во всех версиях Rhino с Grasshopper: {0}.</value></data>
   <data name="Io_GhLinkIncompatible" xml:space="preserve"><value>Дистрибутив {0} собран для Rhino {2}. В {1} он может не загрузиться.</value></data>
   <data name="Io_Duplicate" xml:space="preserve"><value>{0} уже установлен {1} для этой версии Rhino — возможна двойная загрузка или конфликт сборок (FR-47).</value></data>
   <data name="Io_InStandard" xml:space="preserve"><value>в стандартный профиль</value></data>
@@ -383,7 +374,7 @@ YakUI будет запускать именно этот файл (по SHA-256
 Версии Rhino выбираются в его окне. YakUI эту установку не отслеживает.</value></data>
   <data name="Imp_RhiButton" xml:space="preserve"><value>Запустить</value></data>
   <data name="Imp_RhiLaunched" xml:space="preserve"><value>Запущен Rhino Installer Engine для {0}.</value></data>
-  <data name="Imp_Failed" xml:space="preserve"><value>Импорт {0} не выполнен: {1}</value></data>
+  <data name="Imp_Failed" xml:space="preserve"><value>Не удалось импортировать {0}: {1}</value></data>
   <data name="Imp_NeedTarget" xml:space="preserve"><value>Выберите в списке Rhino установленную версию — импорт идёт для неё.</value></data>
   <data name="Imp_Running" xml:space="preserve"><value>Импорт {0}</value></data>
   <data name="Imp_AddFile" xml:space="preserve"><value>Добавить файл…</value></data>
@@ -405,6 +396,7 @@ YakUI будет запускать именно этот файл (по SHA-256
 {0}
 
 Чтобы подключить: перетащите .rhp в окно Rhino или откройте PluginManager → Install… и выберите файл.</value></data>
+  <data name="Cp_CopyPath" xml:space="preserve"><value>Копировать путь</value></data>
   <data name="Cp_OpenFolder" xml:space="preserve"><value>Открыть папку</value></data>
   <data name="Inst_ModeCustom" xml:space="preserve"><value>пользовательский</value></data>
   <data name="Inst_ModeUnpack" xml:space="preserve"><value>распакован</value></data>
@@ -475,4 +467,347 @@ YakUI будет запускать именно этот файл (по SHA-256
   <data name="Hosts_OpenButton" xml:space="preserve"><value>Открыть</value></data>
   <data name="Hosts_PickExe" xml:space="preserve"><value>Выберите редактор</value></data>
   <data name="Hosts_PickExeFilter" xml:space="preserve"><value>Программы</value></data>
+  <data name="Set_DownloadsSize" xml:space="preserve"><value>Папка загрузок: {0}; временная папка установки: {1}.</value></data>
+  <data name="Set_CleanDownloads" xml:space="preserve"><value>Очистить загрузки</value></data>
+  <data name="Set_CleanDownloadsConfirm" xml:space="preserve"><value>Удалить файлы .yak, скачанные кнопкой «Скачать .yak», и временные файлы установки? Установленные пакеты это не затронет; для отката нужный файл будет скачан заново.</value></data>
+  <data name="Set_CleanDownloadsButton" xml:space="preserve"><value>Очистить</value></data>
+  <data name="Set_CleanDownloadsDone" xml:space="preserve"><value>Удалено файлов: {0}.</value></data>
+  <data name="Cat_SortFavorites" xml:space="preserve"><value>Избранное</value></data>
+  <data name="Cat_OnlyFavorites" xml:space="preserve"><value>Избранное</value></data>
+  <data name="Fav_Tip" xml:space="preserve"><value>Избранное: добавить или убрать (для всех версий Rhino)</value></data>
+  <data name="Prog_Downloading" xml:space="preserve"><value>Скачивание…</value></data>
+  <data name="Prog_DownloadingPercent" xml:space="preserve"><value>Скачивание {0} %</value></data>
+  <data name="Prog_Verifying" xml:space="preserve"><value>Проверка</value></data>
+  <data name="Prog_Installing" xml:space="preserve"><value>Установка</value></data>
+  <data name="Prog_Cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="Prog_FailedTip" xml:space="preserve"><value>Ошибка: {0}</value></data>
+  <data name="Card_Reinstall" xml:space="preserve"><value>Переустановить</value></data>
+  <data name="Card_ReinstallConfirm" xml:space="preserve"><value>Переустановить {0} {1} в {2}? Папка этой версии будет заменена заново скачанной (встроенным установщиком, атомарно: при ошибке останется прежняя).</value></data>
+  <data name="Card_InstalledDistribution" xml:space="preserve"><value>установлен</value></data>
+  <data name="Card_FrameworkRoot" xml:space="preserve"><value>без подпапок (общая сборка)</value></data>
+  <data name="Why_NoPackage" xml:space="preserve"><value>Выберите пакет в списке.</value></data>
+  <data name="Why_Busy" xml:space="preserve"><value>Идёт установка или удаление — дождитесь окончания.</value></data>
+  <data name="Why_Refreshing" xml:space="preserve"><value>Состояние пакета обновляется — выберите пакет ещё раз.</value></data>
+  <data name="Why_NoVersion" xml:space="preserve"><value>Выберите версию в списке.</value></data>
+  <data name="Why_NoDistribution" xml:space="preserve"><value>У этой версии нет дистрибутива для выбранной версии Rhino.</value></data>
+  <data name="Why_VersionInstalled" xml:space="preserve"><value>Эта версия уже установлена — используйте «Переустановить».</value></data>
+  <data name="Why_UseChangeVersion" xml:space="preserve"><value>Пакет уже установлен — для другой версии используйте «Сменить на эту версию».</value></data>
+  <data name="Why_VersionNotInstalled" xml:space="preserve"><value>Эта версия не установлена — выберите установленную версию в списке.</value></data>
+  <data name="Why_NotInstalledUseInstall" xml:space="preserve"><value>Пакет не установлен — используйте «Установить».</value></data>
+  <data name="Why_VersionInstalledPickOther" xml:space="preserve"><value>Эта версия уже установлена — выберите другую версию в списке.</value></data>
+  <data name="Why_NotInstalled" xml:space="preserve"><value>Пакет не установлен в эту версию Rhino.</value></data>
+  <data name="Set_YakDelete" xml:space="preserve"><value>Удалить скачанный</value></data>
+  <data name="Set_YakDeleteButton" xml:space="preserve"><value>Удалить</value></data>
+  <data name="Set_YakDeleteConfirm" xml:space="preserve"><value>Удалить скачанную сборку yak {0}? Папка будет удалена с диска:
+{1}
+
+Встроенный yak Rhino это не затрагивает.</value></data>
+  <data name="Set_YakDeleted" xml:space="preserve"><value>Сборка yak {0} удалена.</value></data>
+  <data name="Set_YakDeleteFailed" xml:space="preserve"><value>Не удалено: {0}</value></data>
+  <data name="Cat_Counter" xml:space="preserve"><value>ПАКЕТОВ ДЛЯ RHINO {0} · ИЗ {1}</value></data>
+  <data name="Cat_CounterAny" xml:space="preserve"><value>ПАКЕТОВ · ИЗ {0}</value></data>
+  <data name="Inst_Counter" xml:space="preserve"><value>УСТАНОВЛЕНО В RHINO {0}</value></data>
+  <data name="Inst_CounterAll" xml:space="preserve"><value>УСТАНОВЛЕНО ВО ВСЕХ RHINO</value></data>
+  <data name="Cat_ViewTiles" xml:space="preserve"><value>Плитки</value></data>
+  <data name="Cat_ViewList" xml:space="preserve"><value>Список</value></data>
+  <data name="Cat_Filters" xml:space="preserve"><value>Фильтры</value></data>
+  <data name="Cat_FilterCompat" xml:space="preserve"><value>Совместимость</value></data>
+  <data name="Cat_FilterPlatform" xml:space="preserve"><value>Платформа</value></data>
+  <data name="Cat_FilterShow" xml:space="preserve"><value>Показать</value></data>
+  <data name="Cat_OnlyFavoritesStar" xml:space="preserve"><value>★ Избранное</value></data>
+  <data name="Cat_FilterDone" xml:space="preserve"><value>Готово</value></data>
+  <data name="Cat_FilterReset" xml:space="preserve"><value>Сбросить</value></data>
+  <data name="Tile_Installed" xml:space="preserve"><value>● уст.</value></data>
+  <data name="Card_InFavorites" xml:space="preserve"><value>★ В избранном</value></data>
+  <data name="Card_AddFavorite" xml:space="preserve"><value>☆ В избранное</value></data>
+  <data name="Card_StatInstalled" xml:space="preserve"><value>установлена</value></data>
+  <data name="Card_StatForTarget" xml:space="preserve"><value>для цели</value></data>
+  <data name="Card_StatDownloads" xml:space="preserve"><value>загрузок</value></data>
+  <data name="Tile_UpdateTo" xml:space="preserve"><value>обновление → {0}</value></data>
+  <data name="About_Title" xml:space="preserve"><value>О программе</value></data>
+  <data name="About_Data" xml:space="preserve"><value>Данные</value></data>
+  <data name="About_Logs" xml:space="preserve"><value>Логи</value></data>
+  <data name="About_OpenFolder" xml:space="preserve"><value>Открыть папку</value></data>
+  <data name="About_CopyReport" xml:space="preserve"><value>Скопировать отчёт</value></data>
+  <data name="About_SaveReport" xml:space="preserve"><value>Сохранить отчёт…</value></data>
+  <data name="About_ReportCopied" xml:space="preserve"><value>Отчёт об окружении скопирован в буфер обмена.</value></data>
+  <data name="About_ReportSaved" xml:space="preserve"><value>Отчёт сохранён: {0}</value></data>
+  <data name="About_Redirected" xml:space="preserve"><value>YakUI запущен изнутри приложения {0}: Windows перенаправляет запись в папку {1}. Запустите YakUI из меню «Пуск».</value></data>
+  <data name="Io_ModeGhLibraries" xml:space="preserve"><value>Libraries</value></data>
+  <data name="Io_ModeGhLibrariesHint" xml:space="preserve"><value>Всё содержимое папки плагина (с родными библиотеками) — в {0}, объекты .ghuser — в UserObjects. В неотмеченных версиях Rhino плагин не загружается. Без версии в пути; удаление — по реестру YakUI.</value></data>
+  <data name="Inst_ModeGhLibraries" xml:space="preserve"><value>Grasshopper Libraries</value></data>
+  <data name="Inst_SourceBuilt" xml:space="preserve"><value>собран из архива</value></data>
+  <data name="Inst_GroupPackages" xml:space="preserve"><value>Package Manager</value></data>
+  <data name="Inst_GroupThirdParty" xml:space="preserve"><value>Сторонние</value></data>
+  <data name="Inst_GroupPackagesCount" xml:space="preserve"><value>Package Manager · {0}</value></data>
+  <data name="Inst_GroupThirdPartyCount" xml:space="preserve"><value>Сторонние · {0}</value></data>
+  <data name="Inst_OpenSource" xml:space="preserve"><value>Открыть исходный файл</value></data>
+  <data name="Inst_ThirdPartyHint" xml:space="preserve"><value>Сторонние плагины: импорт файлов, архивы, пакеты «собран из архива», Grasshopper Libraries и своя папка. Обновления для них не проверяются.</value></data>
+  <data name="Io_ModePackage" xml:space="preserve"><value>Packages</value></data>
+  <data name="Io_ModePackageHint" xml:space="preserve"><value>Локальный пакет в packages отмеченных версий Rhino — как пакеты из каталога. На сервер ничего не публикуется.</value></data>
+  <data name="Io_TargetsCaption" xml:space="preserve"><value>Версии Rhino</value></data>
+  <data name="Io_PassportCaption" xml:space="preserve"><value>Паспорт пакета</value></data>
+  <data name="Io_PassportName" xml:space="preserve"><value>Имя</value></data>
+  <data name="Io_PassportVersion" xml:space="preserve"><value>Версия</value></data>
+  <data name="Io_PassportDescription" xml:space="preserve"><value>Описание</value></data>
+  <data name="Io_VersionFromGrasshopper" xml:space="preserve"><value>из плагина: версия в GH_AssemblyInfo (прочитана из файла, код не запускался)</value></data>
+  <data name="Io_VersionFromBuildDate" xml:space="preserve"><value>по дате сборки .gha/.rhp (заголовок файла)</value></data>
+  <data name="Io_VersionFromFileDate" xml:space="preserve"><value>по дате файла в архиве: дата сборки в файле неверна</value></data>
+  <data name="Io_VersionDraft" xml:space="preserve"><value>черновик: сегодняшняя дата — дата сборки в файле неверна</value></data>
+  <data name="Io_FileVersionHint" xml:space="preserve"><value>версия файла {0} — только подсказка</value></data>
+  <data name="Io_BadVersion" xml:space="preserve"><value>Версия пакета — номер вида 1.2.3 или 2016.2.1.</value></data>
+  <data name="Io_NoTargetsChecked" xml:space="preserve"><value>Отметьте хотя бы одну версию Rhino.</value></data>
+  <data name="Io_Mode" xml:space="preserve"><value>Режим установки</value></data>
+  <data name="Imp_Analyzing" xml:space="preserve"><value>Разбор плагина {0}</value></data>
+  <data name="Imp_SameGhaName" xml:space="preserve"><value>В Rhino уже стоит пакет {0} с тем же файлом {1} — предложено то же имя (новая версия того же пакета) вместо «{2}».</value></data>
+  <data name="Imp_CatalogName" xml:space="preserve"><value>Имя «{0}» совпадает с пакетом каталога Package Manager: Rhino может предложить заменить его серверным.</value></data>
+  <data name="Imp_ScriptsTitle" xml:space="preserve"><value>Модуль Python уже есть</value></data>
+  <data name="Imp_ScriptsText" xml:space="preserve"><value>В папке scripts уже есть файлы с теми же именами, и YakUI их не ставил:
+{0}
+Перезаписать их модулями этого плагина?</value></data>
+  <data name="Imp_ScriptsKeep" xml:space="preserve"><value>Оставить существующие</value></data>
+  <data name="Imp_ScriptsOverwrite" xml:space="preserve"><value>Перезаписать</value></data>
+  <data name="Imp_AlreadyTitle" xml:space="preserve"><value>Плагин уже установлен</value></data>
+  <data name="Imp_AlreadyInstalled" xml:space="preserve"><value>Плагин с тем же файлом ({0}) уже стоит:</value></data>
+  <data name="Imp_AlreadyLine" xml:space="preserve"><value>• {0} {1} — {2}, {3}: {4}</value></data>
+  <data name="Imp_InstallAnyway" xml:space="preserve"><value>Всё равно установить</value></data>
+  <data name="Imp_PackageInstalled" xml:space="preserve"><value>{0} {1} → {2}: {3}</value></data>
+  <data name="Inst_FailedMarker" xml:space="preserve"><value>Не удалось</value></data>
+  <data name="Inst_Details" xml:space="preserve"><value>Подробнее</value></data>
+  <data name="Imp_PackageFailed" xml:space="preserve"><value>Не удалось установить {2} в {0}: {1}</value></data>
+  <data name="Upd_Footer" xml:space="preserve"><value>Доступна YakUI {0} ↗</value></data>
+  <data name="Upd_About" xml:space="preserve"><value>Доступна YakUI {0} от {1} ↗</value></data>
+  <data name="Upd_UpToDate" xml:space="preserve"><value>Установлена последняя версия ({0}).</value></data>
+  <data name="Upd_Failed" xml:space="preserve"><value>Не удалось проверить обновления (нет сети или GitHub недоступен).</value></data>
+  <data name="Upd_Check" xml:space="preserve"><value>Проверить обновления</value></data>
+  <data name="Upd_CheckEnabled" xml:space="preserve"><value>Проверять обновления YakUI</value></data>
+  <data name="Inst_UpdatesOnly" xml:space="preserve"><value>с обновлением: {0}</value></data>
+  <data name="Inst_AllRhino" xml:space="preserve"><value>все версии Rhino</value></data>
+  <data name="Inst_ConfirmThirdParty" xml:space="preserve"><value>Удалить сторонние плагины ({0})?</value></data>
+  <data name="Inst_PanelPackages" xml:space="preserve"><value>Package Manager</value></data>
+  <data name="Inst_PanelThirdParty" xml:space="preserve"><value>Сторонние</value></data>
+  <data name="Inst_PanelTitle" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Inst_SourceUnverified" xml:space="preserve"><value>не проверено с сервером</value></data>
+  <data name="Inst_PanelScanning" xml:space="preserve"><value>Сканирую…</value></data>
+  <data name="Py_LeftoversConfirm" xml:space="preserve"><value>В папках scripts остались Python-модули этого плагина (поставлены раньше или не через YakUI). Убрать их в Корзину?</value></data>
+  <data name="Py_LeftoversRemoved" xml:space="preserve"><value>Python-модули убраны в Корзину: {0}</value></data>
+  <data name="Inst_PanelEmpty" xml:space="preserve"><value>Пусто</value></data>
+  <data name="Io_ModeCatalogHint" xml:space="preserve"><value>Файл распознан как пакет каталога: ставится в packages выбранных версий Rhino, обновления проверяются.</value></data>
+  <data name="Io_ModeCatalogUnverified" xml:space="preserve"><value>Файл распознан по имени и версии из кэша каталога: сети нет, размер не проверен с сервером. Проверка — при следующем запуске с сетью.</value></data>
+  <data name="Imp_Recognizing" xml:space="preserve"><value>Проверка {0} с сервером (размер файла)</value></data>
+  <data name="Inst_VersionNotOnServer" xml:space="preserve"><value>этой версии на сервере нет</value></data>
+  <data name="Wiz_CheckTimeout" xml:space="preserve"><value>Сервер отвечает медленно — проверка новых сборок yak продолжается в фоне. Можно пропустить или нажать «Готово».</value></data>
+  <data name="Catalog_StatusRefreshing" xml:space="preserve"><value>Обновление каталога…</value></data>
+  <data name="Catalog_RefreshTip" xml:space="preserve"><value>Обновить каталог сейчас (F5)</value></data>
+  <data name="Card_ShowArchive" xml:space="preserve"><value>Показать содержимое архива</value></data>
+  <data name="Set_AutoInspectArchive" xml:space="preserve"><value>Показывать содержимое архива автоматически</value></data>
+  <data name="Set_PathWatermark" xml:space="preserve"><value>Путь: ..\plugs, %USERPROFILE%\plugs или D:\plugs</value></data>
+  <data name="Set_PathApply" xml:space="preserve"><value>Применить</value></data>
+  <data name="Set_PathAdd" xml:space="preserve"><value>Добавить по пути</value></data>
+  <data name="Set_YakPathWatermark" xml:space="preserve"><value>Свой yak.exe: ..\yak\yak.exe или %LOCALAPPDATA%\…\yak.exe</value></data>
+  <data name="Loose_RhinoRunning" xml:space="preserve"><value>Rhino запущен: Grasshopper держит загруженные плагины. Закройте Rhino и повторите удаление.</value></data>
+  <data name="Loose_Confirm" xml:space="preserve"><value>Переместить в Корзину Windows ({0}):</value></data>
+  <data name="Loose_LinkKept" xml:space="preserve"><value>(только ссылка; папка {0} остаётся)</value></data>
+  <data name="Loose_Title" xml:space="preserve"><value>Удаление в Корзину</value></data>
+  <data name="Loose_Button" xml:space="preserve"><value>В Корзину</value></data>
+  <data name="Loose_Recycled" xml:space="preserve"><value>{0}: перемещено в Корзину — {1}</value></data>
+  <data name="Loose_Failed" xml:space="preserve"><value>{0}: не удалось переместить в Корзину — {1}</value></data>
+  <data name="Loose_SourceLibraries" xml:space="preserve"><value>Grasshopper Libraries</value></data>
+  <data name="Loose_SourceLink" xml:space="preserve"><value>ссылка .ghlink</value></data>
+  <data name="Loose_SourceUserObjects" xml:space="preserve"><value>UserObjects</value></data>
+  <data name="Inst_LoadsTwice" xml:space="preserve"><value>загружается дважды</value></data>
+  <data name="Inst_NameInCatalog" xml:space="preserve"><value>в каталоге есть пакет с таким именем</value></data>
+  <data name="Loose_SourceSettings" xml:space="preserve"><value>папка из настроек Grasshopper</value></data>
+  <data name="Loose_RemoveInSettings" xml:space="preserve"><value>убрать — в настройках Grasshopper</value></data>
+  <data name="Io_TrustWarning" xml:space="preserve"><value>Ставьте плагины только из источников, которым доверяете.</value></data>
+  <data name="Io_VersionFromFolderName" xml:space="preserve"><value>по имени папки или архива</value></data>
+  <data name="Io_VersionFromFileVersion" xml:space="preserve"><value>по версии файла .gha/.rhp</value></data>
+  <data name="Io_LowerThanInstalled" xml:space="preserve"><value>Эта версия меньше установленной ({0})</value></data>
+  <data name="Io_UseBuildDate" xml:space="preserve"><value>Взять дату сборки</value></data>
+  <data name="Card_Type_Grasshopper" xml:space="preserve"><value>Плагин Grasshopper</value></data>
+  <data name="Card_Type_Rhino" xml:space="preserve"><value>Плагин Rhino</value></data>
+  <data name="Card_Type_Mixed" xml:space="preserve"><value>Rhino и Grasshopper</value></data>
+  <data name="Cat_Marked" xml:space="preserve"><value>Отмечено: {0}</value></data>
+  <data name="Cat_InstallMarked" xml:space="preserve"><value>Установить отмеченные</value></data>
+  <data name="Cat_DownloadMarked" xml:space="preserve"><value>Скачать отмеченные</value></data>
+  <data name="Cat_BulkNoTarget" xml:space="preserve"><value>Выберите установленную версию Rhino в шапке.</value></data>
+  <data name="Cat_BulkSkipped" xml:space="preserve"><value>{0}: нет подходящего дистрибутива для этой версии Rhino</value></data>
+  <data name="Cat_ColInstalled" xml:space="preserve"><value>Установлено</value></data>
+  <data name="Dl_ColFile" xml:space="preserve"><value>Файл</value></data>
+  <data name="Dl_ColProgress" xml:space="preserve"><value>Ход</value></data>
+  <data name="Dl_ColTag" xml:space="preserve"><value>Метка</value></data>
+  <data name="Dl_ColSize" xml:space="preserve"><value>Размер</value></data>
+  <data name="Dl_ColDate" xml:space="preserve"><value>Дата</value></data>
+  <data name="Loose_Misplaced" xml:space="preserve"><value>Пользовательские объекты (.ghuser, {0}) лежат в Libraries — Grasshopper их не загружает</value></data>
+  <data name="Loose_MisplacedCount" xml:space="preserve"><value>.ghuser не на месте: {0}</value></data>
+  <data name="Loose_MoveButton" xml:space="preserve"><value>Перенести в UserObjects</value></data>
+  <data name="Loose_MoveConflict" xml:space="preserve"><value>В UserObjects уже есть файлы с такими именами ({0}):</value></data>
+  <data name="Loose_MoveTitle" xml:space="preserve"><value>Перенос в UserObjects</value></data>
+  <data name="Loose_MoveSkip" xml:space="preserve"><value>Пропустить совпадающие</value></data>
+  <data name="Loose_MoveReplace" xml:space="preserve"><value>Заменить</value></data>
+  <data name="Loose_Moved" xml:space="preserve"><value>{0}: перенесено .ghuser — {1}, пропущено — {2}; папка {3}</value></data>
+  <data name="Rir_RevitRunning" xml:space="preserve"><value>Запущен Revit — RIR_PluginManager может отключать плагины на время сеанса.</value></data>
+  <data name="Loose_BoundGuid" xml:space="preserve"><value>объекты ({0}) привязаны по GUID компонентов</value></data>
+  <data name="Inst_PythonModules" xml:space="preserve"><value>модули Python в scripts: {0}</value></data>
+  <data name="Inst_PythonMissing" xml:space="preserve"><value>не хватает Python-модуля {0}</value></data>
+  <data name="Loose_BoundFolder" xml:space="preserve"><value>объекты ({0}) привязаны по имени папки</value></data>
+  <data name="Loose_BoundTab" xml:space="preserve"><value>объекты ({1}) привязаны по вкладке {0}</value></data>
+  <data name="Share_Button" xml:space="preserve"><value>Поделиться</value></data>
+  <data name="Share_List" xml:space="preserve"><value>Список (.txt)</value></data>
+  <data name="Share_Archive" xml:space="preserve"><value>Архив (.zip)</value></data>
+  <data name="Share_LicenseWarning" xml:space="preserve"><value>Вы передаёте файлы чужих плагинов. Убедитесь, что лицензия это разрешает.</value></data>
+  <data name="Share_Saved" xml:space="preserve"><value>Сохранено: {0}</value></data>
+  <data name="Share_Failed" xml:space="preserve"><value>Не удалось сохранить: {0}</value></data>
+  <data name="Share_OwnFolder" xml:space="preserve"><value>своя папка</value></data>
+  <data name="Share_OpenTitle" xml:space="preserve"><value>{0} · Rhino {1}</value></data>
+  <data name="Share_OpenWindow" xml:space="preserve"><value>Открыть список</value></data>
+  <data name="Share_InstallChecked" xml:space="preserve"><value>Установить отмеченные</value></data>
+  <data name="Share_NeedsFile" xml:space="preserve"><value>нужен файл</value></data>
+  <data name="Share_NeedsFileHint" xml:space="preserve"><value>Для серых строк нужен файл плагина — найдите его на Food4Rhino или попросите архив.</value></data>
+  <data name="Share_VersionReplaced" xml:space="preserve"><value>(версии {0} на сервере нет — поставлена самая новая)</value></data>
+  <data name="Inst_CopyPath" xml:space="preserve"><value>Копировать путь</value></data>
+  <data name="Inst_PathCopied" xml:space="preserve"><value>Путь скопирован: {0}</value></data>
+  <data name="Cat_ShowMarked" xml:space="preserve"><value>Показать отмеченные</value></data>
+  <data name="Cat_ClearMarked" xml:space="preserve"><value>Снять все</value></data>
+  <data name="Cat_InstallConfirmTitle" xml:space="preserve"><value>Установить отмеченные</value></data>
+  <data name="Cat_InstallConfirm" xml:space="preserve"><value>Будут установлены в {0}:</value></data>
+  <data name="Cat_InstallConfirmSkipped" xml:space="preserve"><value>Пропущены:</value></data>
+  <data name="Cat_InstallNone" xml:space="preserve"><value>Ни один из отмеченных пакетов нельзя установить в эту версию Rhino.</value></data>
+  <data name="Cat_Install" xml:space="preserve"><value>Установить</value></data>
+  <data name="Hdr_LanguageBusy" xml:space="preserve"><value>Язык можно будет сменить, когда закончится операция:</value></data>
+  <data name="Hdr_Light" xml:space="preserve"><value>Светлая</value></data>
+  <data name="Hdr_Dark" xml:space="preserve"><value>Тёмная</value></data>
+  <data name="Win_Minimize" xml:space="preserve"><value>Свернуть</value></data>
+  <data name="Win_Maximize" xml:space="preserve"><value>Развернуть</value></data>
+  <data name="Win_Restore" xml:space="preserve"><value>Вернуть</value></data>
+  <data name="Win_Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="Cat_RefreshTip" xml:space="preserve"><value>Обновить каталог</value></data>
+  <data name="Inst_RefreshTip" xml:space="preserve"><value>Обновить список</value></data>
+  <data name="Dlg_ShowFiles" xml:space="preserve"><value>Показать файлы</value></data>
+  <data name="Dlg_HideFiles" xml:space="preserve"><value>Скрыть файлы</value></data>
+  <data name="Rm_Folder" xml:space="preserve"><value>Папка</value></data>
+  <data name="Rm_Objects" xml:space="preserve"><value>Объекты</value></data>
+  <data name="Rm_ObjectsIn" xml:space="preserve"><value>{0} файлов в {1}</value></data>
+  <data name="Rm_Python" xml:space="preserve"><value>Python-модули</value></data>
+  <data name="Rm_Files" xml:space="preserve"><value>Файлы</value></data>
+  <data name="Un_TitlePlugin" xml:space="preserve"><value>Удаление плагина</value></data>
+  <data name="Un_ConfirmPlugin" xml:space="preserve"><value>Удалить плагин {0} {1}?</value></data>
+  <data name="Un_ConfirmPlugins" xml:space="preserve"><value>Удалить плагины ({0})?</value></data>
+  <data name="Deck_Count" xml:space="preserve"><value>Частей: {0}</value></data>
+  <data name="Deck_Assemblies" xml:space="preserve"><value>Сборки</value></data>
+  <data name="Deck_Objects" xml:space="preserve"><value>Объекты</value></data>
+  <data name="Deck_Python" xml:space="preserve"><value>Python-модули</value></data>
+  <data name="Deck_BoundManual" xml:space="preserve"><value>Привязано вручную</value></data>
+  <data name="Deck_BoundGuid" xml:space="preserve"><value>Привязано по GUID компонентов</value></data>
+  <data name="Deck_BoundFolder" xml:space="preserve"><value>Привязано по имени папки</value></data>
+  <data name="Deck_BoundTab" xml:space="preserve"><value>Привязано по вкладке {0}</value></data>
+  <data name="Deck_BoundAuto" xml:space="preserve"><value>Привязано автоматически</value></data>
+  <data name="Deck_BindTitle" xml:space="preserve"><value>Привязать к плагину</value></data>
+  <data name="Deck_BindText" xml:space="preserve"><value>Объекты «{0}» будут показаны как часть выбранного плагина во всех версиях Rhino. Файлы не перемещаются.</value></data>
+  <data name="Deck_BindButton" xml:space="preserve"><value>Привязать</value></data>
+  <data name="Deck_BindMenu" xml:space="preserve"><value>Привязать к плагину…</value></data>
+  <data name="Deck_BindTip" xml:space="preserve"><value>Показывать эти объекты частью плагина. Можно и перетащить карточку на плагин.</value></data>
+  <data name="Deck_Unbind" xml:space="preserve"><value>Отвязать</value></data>
+  <data name="Deck_Bound" xml:space="preserve"><value>«{0}» привязаны к «{1}».</value></data>
+  <data name="Deck_Unbound" xml:space="preserve"><value>Отвязано: {0}.</value></data>
+  <data name="Un_ToRecycle" xml:space="preserve"><value>Файлы будут перемещены в Корзину Windows.</value></data>
+  <data name="Card_LoadingRest" xml:space="preserve"><value>Показана последняя версия. Загружаю остальные — сервер отвечает долго…</value></data>
+  <data name="Card_Updating" xml:space="preserve"><value>Обновляю список версий…</value></data>
+  <data name="Card_OnlyLatest" xml:space="preserve"><value>Доступна только последняя версия.</value></data>
+  <data name="Card_Timeout" xml:space="preserve"><value>превышено время ожидания</value></data>
+  <data name="Status_TipAny" xml:space="preserve"><value>Подходит любой версии Rhino.</value></data>
+  <data name="Status_TipSame" xml:space="preserve"><value>Собран для Rhino {0}.</value></data>
+  <data name="Status_TipNewer" xml:space="preserve"><value>Нужен Rhino {0} или новее — в выбранную версию не ставится.</value></data>
+  <data name="Status_TipMac" xml:space="preserve"><value>Только для Mac — в Windows не ставится.</value></data>
+  <data name="Runtime_Old" xml:space="preserve"><value>Плагин собран под {0} — в Rhino {1} на {2} может работать с ошибками</value></data>
+  <data name="Runtime_OldShort" xml:space="preserve"><value>собран под {0}</value></data>
+  <data name="Inst_ColPlaces" xml:space="preserve"><value>Места</value></data>
+  <data name="Deck_Prev" xml:space="preserve"><value>Предыдущая часть</value></data>
+  <data name="Deck_Next" xml:space="preserve"><value>Следующая часть</value></data>
+  <data name="Tag_RhinoAny" xml:space="preserve"><value>Версия Rhino не указана</value></data>
+  <data name="Tag_RhinoFrom" xml:space="preserve"><value>Rhino {0} и новее</value></data>
+  <data name="Tag_From" xml:space="preserve"><value>{0} и новее</value></data>
+  <data name="Tag_OsAny" xml:space="preserve"><value>Windows и Mac</value></data>
+  <data name="Fit_NotFor" xml:space="preserve"><value>не для Rhino {0}</value></data>
+  <data name="Fit_BuiltForNewer" xml:space="preserve"><value>собран под Rhino {0}</value></data>
+  <data name="Fit_For" xml:space="preserve"><value>для Rhino {0}</value></data>
+  <data name="Fit_Older" xml:space="preserve"><value>сделан для Rhino {0}, обычно работает в Rhino {1}</value></data>
+  <data name="Fit_Any" xml:space="preserve"><value>версия Rhino не указана</value></data>
+  <data name="Fit_MacOnly" xml:space="preserve"><value>только для Mac</value></data>
+  <data name="Fit_NeedMinor" xml:space="preserve"><value>нужен Rhino {0}</value></data>
+  <data name="Fit_BlockedRuntime" xml:space="preserve"><value>Собран под {0} — Rhino {1} его не загрузит</value></data>
+  <data name="Fit_BlockedRhino" xml:space="preserve"><value>Пакет сделан для Rhino {0} — в Rhino {1} не установится</value></data>
+  <data name="Fit_BlockedMinor" xml:space="preserve"><value>Нужен Rhino {0} или новее — у вас {1}</value></data>
+  <data name="Fit_WarnNewer" xml:space="preserve"><value>Собран под Rhino {0} — в Rhino {1} может не работать</value></data>
+  <data name="Fit_TipRuntime" xml:space="preserve"><value>Собран под {0} — выбранный Rhino его не загрузит.</value></data>
+  <data name="Fit_TipNewer" xml:space="preserve"><value>Собран под Rhino {0} — в выбранной версии может не работать.</value></data>
+  <data name="Fit_NoVersion" xml:space="preserve"><value>нет</value></data>
+  <data name="Fit_Suitable" xml:space="preserve"><value>Для Rhino {0} подходит версия {1}</value></data>
+  <data name="Fit_CheckOlder" xml:space="preserve"><value>Проверить более старые версии</value></data>
+  <data name="Fit_Checking" xml:space="preserve"><value>Проверяю {0}…</value></data>
+  <data name="Fit_NoneFound" xml:space="preserve"><value>Проверено версий: {0} — подходящей нет</value></data>
+  <data name="Fit_CheckingFile" xml:space="preserve"><value>Проверяю файл пакета…</value></data>
+  <data name="Fit_OnlyFor" xml:space="preserve"><value>{0} — только для Rhino {1}</value></data>
+  <data name="Same_Note" xml:space="preserve"><value>В Rhino {0} у вас уже есть {1} {2} — {3}, это другая сборка</value></data>
+  <data name="Same_Manual" xml:space="preserve"><value>установлен вручную</value></data>
+  <data name="Same_Local" xml:space="preserve"><value>поставлен из файла</value></data>
+  <data name="Sw_Enable" xml:space="preserve"><value>Включить</value></data>
+  <data name="Sw_Disable" xml:space="preserve"><value>Отключить</value></data>
+  <data name="Sw_EnableIn" xml:space="preserve"><value>Включить в Rhino {0}</value></data>
+  <data name="Sw_DisableIn" xml:space="preserve"><value>Отключить в Rhino {0}</value></data>
+  <data name="Sw_EnableTitle" xml:space="preserve"><value>Включить в Rhino {0}</value></data>
+  <data name="Sw_DisableTitle" xml:space="preserve"><value>Отключить в Rhino {0}</value></data>
+  <data name="Sw_DisabledIn" xml:space="preserve"><value>Отключён в Rhino {0}</value></data>
+  <data name="Sw_OnlyIn" xml:space="preserve"><value>Только в Rhino {0}</value></data>
+  <data name="Sw_NewRhino" xml:space="preserve"><value>Загрузится и в Rhino {0}: эта версия установлена позже</value></data>
+  <data name="Sw_DisableConfirm" xml:space="preserve"><value>Отключить {0} в Rhino {1}? Рядом с плагином будет создан пустой файл; сам плагин и другие версии Rhino не меняются. Подействует при следующем запуске Rhino.</value></data>
+  <data name="Sw_EnableConfirm" xml:space="preserve"><value>Включить {0} в Rhino {1}? Будет удалён файл, который его отключает. Подействует при следующем запуске Rhino.</value></data>
+  <data name="Sw_Disabled" xml:space="preserve"><value>{0} отключён в Rhino {1} — со следующего запуска Rhino.</value></data>
+  <data name="Sw_Enabled" xml:space="preserve"><value>{0} включён в Rhino {1} — со следующего запуска Rhino.</value></data>
+  <data name="Conf_Title" xml:space="preserve"><value>Такой плагин уже есть</value></data>
+  <data name="Conf_Text" xml:space="preserve"><value>В Rhino {0} уже загружается {1} {2} с теми же компонентами. Grasshopper не загрузит оба.</value></data>
+  <data name="Conf_Part" xml:space="preserve"><value>Компонентов старого в новом пакете: {0} из {1} — остальные в Rhino {2} пропадут.</value></data>
+  <data name="Conf_All" xml:space="preserve"><value>В новом пакете есть все компоненты старого: {0}.</value></data>
+  <data name="Conf_DisableOld" xml:space="preserve"><value>Отключить старый в Rhino {0}</value></data>
+  <data name="Conf_Skip" xml:space="preserve"><value>Не ставить новый</value></data>
+  <data name="Conf_CannotDisable" xml:space="preserve"><value>Отключить старый здесь YakUI не может: удалите его или не ставьте новый.</value></data>
+  <data name="Conf_Cancelled" xml:space="preserve"><value>установка отменена — оставлен прежний плагин</value></data>
+  <data name="Gh2_Ask" xml:space="preserve"><value>В пакете есть плагин для Grasshopper 2 (альфа). Установить Grasshopper 2?</value></data>
+  <data name="Gh2_AskYes" xml:space="preserve"><value>Установить Grasshopper 2</value></data>
+  <data name="Gh2_AskNo" xml:space="preserve"><value>Поставить без него</value></data>
+  <data name="Gh2_IsOff" xml:space="preserve"><value>Grasshopper 2: отключено</value></data>
+  <data name="Gh2_ButtonOn" xml:space="preserve"><value>Grasshopper 2: включить</value></data>
+  <data name="Gh2_ButtonOff" xml:space="preserve"><value>Grasshopper 2: отключить</value></data>
+  <data name="Gh2_OffConfirm" xml:space="preserve"><value>Отключить в {0} часть для Grasshopper 2? Остальной пакет работает как раньше. Файлы получат окончание .off:</value></data>
+  <data name="Gh2_OnConfirm" xml:space="preserve"><value>Включить в {0} часть для Grasshopper 2? У файлов будет убрано окончание .off:</value></data>
+  <data name="Gh2_OffDone" xml:space="preserve"><value>{0}: часть для Grasshopper 2 отключена.</value></data>
+  <data name="Gh2_OnDone" xml:space="preserve"><value>{0}: часть для Grasshopper 2 включена.</value></data>
+  <data name="Gh2_OffOldRhino" xml:space="preserve"><value>Часть пакета для Grasshopper 2 отключена: в Rhino {0} его нет.</value></data>
+  <data name="Gh2_CloseRhino" xml:space="preserve"><value>Закройте Rhino и повторите: список плагинов Grasshopper 2 меняется только при закрытом Rhino.</value></data>
+  <data name="Gh2_Register" xml:space="preserve"><value>Чтобы Grasshopper 2 загрузил плагин, добавьте файл в его списке плагинов кнопкой Install…:</value></data>
+  <data name="Gh2_NotAvailable" xml:space="preserve"><value>Grasshopper 2 для Rhino {0} в каталоге не найден</value></data>
+  <data name="Gh2_ListAdd" xml:space="preserve"><value>Путь к файлу плагина будет дописан в список плагинов Grasshopper 2 (копия списка сохраняется): {0}</value></data>
+  <data name="Gh2_ListRemove" xml:space="preserve"><value>Строка, которую добавил YakUI, будет удалена из списка плагинов Grasshopper 2: {0}</value></data>
+  <data name="Gh2_Listed" xml:space="preserve"><value>Плагин есть в списке Grasshopper 2 — загрузится при следующем запуске.</value></data>
+  <data name="Gh2_ListLater" xml:space="preserve"><value>Закройте Rhino, но не YakUI: он добавит плагин в список Grasshopper 2.</value></data>
+  <data name="Gh2_AskList" xml:space="preserve"><value>В пакете {0} есть плагин для Grasshopper 2. Добавить его в список плагинов Grasshopper 2?</value></data>
+  <data name="Gh2_AskListYes" xml:space="preserve"><value>Добавить</value></data>
+  <data name="Gh2_ReplaceAsk" xml:space="preserve"><value>{0} обновлён до {1}. В списке плагинов Grasshopper 2 есть строка, добавленная не через YakUI: она ведёт к прежней версии пакета. Заменить путь на новую версию?</value></data>
+  <data name="Gh2_ReplaceNote" xml:space="preserve"><value>Остальные строки не меняются, копия списка сохраняется: {0}</value></data>
+  <data name="Gh2_ReplaceLater" xml:space="preserve"><value>Закройте Rhino, но не YakUI: он обновит путь в списке Grasshopper 2.</value></data>
+  <data name="Gh2_ListUpdated" xml:space="preserve"><value>Список Grasshopper 2 обновлён. YakUI можно закрыть.</value></data>
+  <data name="Gh2_ListKept" xml:space="preserve"><value>Список Grasshopper 2 не изменён.</value></data>
+  <data name="Gh2_ListFailed" xml:space="preserve"><value>Не удалось обновить список Grasshopper 2, YakUI пробует снова: {0}</value></data>
+  <data name="Gh2_ReplaceYes" xml:space="preserve"><value>Заменить</value></data>
+  <data name="Gh2_RemoveAsk" xml:space="preserve"><value>{0}: теперь стоит версия {1}, в ней нет части для Grasshopper 2. В списке плагинов Grasshopper 2 осталась строка, добавленная не через YakUI, — она ведёт к файлу, которого больше нет. Убрать её?</value></data>
+  <data name="Gh2_RemoveYes" xml:space="preserve"><value>Убрать строку</value></data>
+  <data name="Io_TitleThirdParty" xml:space="preserve"><value>Установка {0} {1}</value></data>
+  <data name="Io_MarkNote" xml:space="preserve"><value>Пометка Windows „из интернета“ будет снята</value></data>
+  <data name="Io_UserObjectsShared" xml:space="preserve"><value>Объекты .ghuser лежат в общей папке UserObjects: они будут видны и в неотмеченных версиях Rhino.</value></data>
+  <data name="Motw_Blocked" xml:space="preserve"><value>Файл заблокирован Windows — Rhino 7 его не загрузит</value></data>
+  <data name="Motw_Unblock" xml:space="preserve"><value>Разблокировать</value></data>
+  <data name="Motw_Title" xml:space="preserve"><value>Пометка Windows „из интернета“</value></data>
+  <data name="Motw_Confirm" xml:space="preserve"><value>Снять пометку Windows „из интернета“ с файлов плагина {0} ({1})? Делайте это, только если доверяете источнику.</value></data>
+  <data name="Motw_Done" xml:space="preserve"><value>{0}: пометка Windows снята с файлов: {1}. Перезапустите Rhino, если он открыт.</value></data>
+  <data name="Motw_Left" xml:space="preserve"><value>Не удалось снять пометку Windows: {0}</value></data>
 </root>

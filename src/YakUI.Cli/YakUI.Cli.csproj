@@ -5,8 +5,13 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <RootNamespace>YakUI.Cli</RootNamespace>
     <AssemblyName>YakUI.Cli</AssemblyName>
+    <ApplicationIcon>..\YakUI.App\Assets\YakUI.ico</ApplicationIcon>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="YakUI.App.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\YakUI.Core\YakUI.Core.csproj" />

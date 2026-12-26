@@ -35,8 +35,22 @@ public sealed class WindowsMarkOfTheWeb : IMarkOfTheWeb
     {
         try
         {
-            if (File.Exists(Stream(path)))
+            if (!File.Exists(Stream(path)))
+                return;
+            // У файла «только чтение» поток удалить нельзя: атрибут снимается на время и возвращается.
+            var attributes = File.GetAttributes(path);
+            var readOnly = (attributes & FileAttributes.ReadOnly) != 0;
+            if (readOnly)
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+            try
+            {
                 File.Delete(Stream(path));
+            }
+            finally
+            {
+                if (readOnly)
+                    File.SetAttributes(path, attributes);
+            }
         }
         catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException)
         {

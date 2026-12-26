@@ -41,6 +41,7 @@ public sealed class PendingRemovals
         cmd.Parameters.AddWithValue("$v", version);
         cmd.Parameters.AddWithValue("$at", _time.GetUtcNow().ToString("O", CultureInfo.InvariantCulture));
         cmd.ExecuteNonQuery();
+        _db.Changed("pending_removals"); // копия вне базы (DurableState)
     });
 
     public IReadOnlyList<PendingRemoval> All() => _db.WithConnection(c =>
@@ -60,11 +61,13 @@ public sealed class PendingRemovals
         cmd.CommandText = "DELETE FROM pending_removals WHERE path = $p;";
         cmd.Parameters.AddWithValue("$p", path);
         cmd.ExecuteNonQuery();
+        _db.Changed("pending_removals"); // копия вне базы (DurableState)
     });
 
     /// <summary>Выполнить отложенные удаления для закрытых Rhino; возвращает удалённые папки.</summary>
     public IReadOnlyList<string> Process()
     {
+        using var rir = RirLock.Enter(); // FR-57b
         var done = new List<string>();
         foreach (var p in All())
         {

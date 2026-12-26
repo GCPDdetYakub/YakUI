@@ -78,9 +78,17 @@ public sealed partial class FirstRunViewModel : ObservableObject
     [ObservableProperty]
     private ObservableCollection<FirstRunRowViewModel> _rows = [];
 
+    /// <summary>Идёт скачивание по «Готово»; проверка сети и сервера кнопки не блокирует (FR-18a).</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(FinishCommand), nameof(SkipCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FinishCommand))]
     private bool _isBusy;
+
+    /// <summary>Идёт проверка новых сборок в фоне (FR-18a): только индикатор.</summary>
+    [ObservableProperty]
+    private bool _isChecking;
+
+    /// <summary>Предел ожидания проверки сети и сервера (FR-18a).</summary>
+    internal static TimeSpan CheckTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
     [ObservableProperty]
     private string? _status;
@@ -99,12 +107,21 @@ public sealed partial class FirstRunViewModel : ObservableObject
 
     private async Task Check()
     {
-        IsBusy = true;
+        IsChecking = true;
         Status = Strings.Wiz_Checking;
         try
         {
-            var r = await _backend.CheckAsync();
-            Status = r.Problem;
+            // FR-18a: проверка в фоне с пределом по времени; не дождались — мастер работает с тем, что известно.
+            var check = Task.Run(_backend.CheckAsync);
+            if (await Task.WhenAny(check, Task.Delay(CheckTimeout)) != check)
+            {
+                // Не дождались: кнопки и так доступны; проверка идёт дальше, поздний ответ обновит строки.
+                Status = Strings.Wiz_CheckTimeout;
+                _ = LateAsync(check);
+                return;
+            }
+
+            Status = (await check).Problem;
         }
         catch (Exception e)
         {
@@ -112,9 +129,23 @@ public sealed partial class FirstRunViewModel : ObservableObject
         }
         finally
         {
-            IsBusy = false;
+            IsChecking = false;
             Rebuild();
         }
+    }
+
+    private async Task LateAsync(Task<YakCheckResult> check)
+    {
+        try
+        {
+            Status = (await check).Problem;
+        }
+        catch (Exception e)
+        {
+            Status = string.Format(CultureInfo.CurrentCulture, Strings.Wiz_CheckFailed, e.Message);
+        }
+
+        Rebuild();
     }
 
     private void Rebuild()
@@ -169,7 +200,14 @@ public sealed partial class FirstRunViewModel : ObservableObject
         CloseRequested?.Invoke();
     }
 
-    [RelayCommand(CanExecute = nameof(CanAct))]
+    /// <summary>
+    /// Окно мастера закрыто любым способом (в том числе крестиком): мастер больше не показывается при запуске (FR-18).
+    /// Раньше отметка ставилась только кнопками «Готово» и «Пропустить» — после закрытия крестиком мастер появлялся снова.
+    /// </summary>
+    public void OnClosed() => _backend.MarkDone();
+
+    /// <summary>«Пропустить» — активна всегда (FR-18a).</summary>
+    [RelayCommand]
     private void Skip()
     {
         _backend.MarkDone();

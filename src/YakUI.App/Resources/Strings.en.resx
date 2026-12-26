@@ -52,17 +52,15 @@
   <data name="Placeholder_CurrentTarget" xml:space="preserve"><value>Selected target</value></data>
   <data name="Cat_SearchWatermark" xml:space="preserve"><value>Search by name, description, keywords and authors</value></data>
   <data name="Cat_Sort" xml:space="preserve"><value>Sort</value></data>
-  <data name="Cat_SortName" xml:space="preserve"><value>by name</value></data>
-  <data name="Cat_SortDownloads" xml:space="preserve"><value>by downloads (total)</value></data>
-  <data name="Cat_SortMonth" xml:space="preserve"><value>by downloads last month</value></data>
-  <data name="Cat_SortUpdated" xml:space="preserve"><value>by update date</value></data>
-  <data name="Cat_SortCreated" xml:space="preserve"><value>by creation date</value></data>
+  <data name="Cat_SortName" xml:space="preserve"><value>By name</value></data>
+  <data name="Cat_SortUpdated" xml:space="preserve"><value>Date updated</value></data>
+  <data name="Cat_SortCreated" xml:space="preserve"><value>Date created</value></data>
   <data name="Cat_Descending" xml:space="preserve"><value>descending</value></data>
   <data name="Cat_Statuses" xml:space="preserve"><value>Compatibility:</value></data>
   <data name="Cat_Platform" xml:space="preserve"><value>Platform:</value></data>
   <data name="Cat_HidePrerelease" xml:space="preserve"><value>Hide pre-releases</value></data>
-  <data name="Cat_OnlyInstalled" xml:space="preserve"><value>installed only</value></data>
-  <data name="Cat_OnlyWithUpdate" xml:space="preserve"><value>has update</value></data>
+  <data name="Cat_OnlyInstalled" xml:space="preserve"><value>Installed only</value></data>
+  <data name="Cat_OnlyWithUpdate" xml:space="preserve"><value>Has update</value></data>
   <data name="Cat_FilterOff" xml:space="preserve"><value>“Any version” is selected: the compatibility filter is off.</value></data>
   <data name="Cat_Count" xml:space="preserve"><value>Showing {0} of {1}</value></data>
   <data name="Cat_CountPending" xml:space="preserve"><value>Showing {0} of {1} · compatibility pending for {2}</value></data>
@@ -81,11 +79,9 @@
   <data name="Cat_DownloadsTotal" xml:space="preserve"><value>Downloads: total / last month</value></data>
   <data name="Cat_Keywords" xml:space="preserve"><value>Keywords</value></data>
   <data name="Cat_VersionsCount" xml:space="preserve"><value>Versions in catalog</value></data>
-  <data name="Status_Native" xml:space="preserve"><value>Native</value></data>
-  <data name="Status_Backward" xml:space="preserve"><value>Backward compatible</value></data>
-  <data name="Status_Unrestricted" xml:space="preserve"><value>Unrestricted</value></data>
-  <data name="Status_Incompatible" xml:space="preserve"><value>Incompatible</value></data>
   <data name="Status_Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Status_RefineFailed" xml:space="preserve"><value>could not refine</value></data>
+  <data name="Status_FailedTip" xml:space="preserve"><value>Versions did not load: {0} Rechecked on the next catalog refresh (F5).</value></data>
   <data name="Status_Pending" xml:space="preserve"><value>pending</value></data>
   <data name="Status_NoFilter" xml:space="preserve"><value>—</value></data>
   <data name="Status_BackwardHint" xml:space="preserve"><value>Built for an older Rhino version; it is not guaranteed to work.</value></data>
@@ -120,13 +116,14 @@
   <data name="Card_Download" xml:space="preserve"><value>Download .yak</value></data>
   <data name="Card_Food4Rhino" xml:space="preserve"><value>Find on Food4Rhino</value></data>
   <data name="Card_Loading" xml:space="preserve"><value>Loading versions…</value></data>
-  <data name="Card_LoadFailed" xml:space="preserve"><value>Versions unavailable: {0}</value></data>
-  <data name="Card_Offline" xml:space="preserve"><value>Server unavailable — cached data.</value></data>
+  <data name="Card_LoadFailed" xml:space="preserve"><value>The server did not respond: {0}.</value></data>
+  <data name="Card_Offline" xml:space="preserve"><value>Cached data is shown.</value></data>
   <data name="Inst_Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Inst_Filter" xml:space="preserve"><value>Filter by name</value></data>
   <data name="Inst_NotInstalledTarget" xml:space="preserve"><value>Rhino {0} is not installed on this computer — nothing to show. Select an installed Rhino or “Any version” for a summary.</value></data>
   <data name="Inst_Count" xml:space="preserve"><value>Packages: {0}</value></data>
   <data name="Inst_CountWithUpdates" xml:space="preserve"><value>Packages: {0} · with updates: {1}</value></data>
+  <data name="Inst_ScanStatus" xml:space="preserve"><value>Scanning {0} · reading the package profile and yak list</value></data>
   <data name="Inst_Loading" xml:space="preserve"><value>Reading the package profile and yak list…</value></data>
   <data name="Inst_Empty" xml:space="preserve"><value>No packages found.</value></data>
   <data name="Inst_Running" xml:space="preserve"><value>{0} is running ({1}): changes take effect after restart.</value></data>
@@ -136,23 +133,23 @@
   <data name="Inst_SourceUser" xml:space="preserve"><value>user profile</value></data>
   <data name="Inst_SourceAllUsers" xml:space="preserve"><value>all users (read-only)</value></data>
   <data name="Inst_StatusActive" xml:space="preserve"><value>active</value></data>
+  <data name="Inst_StatusPendingRemoval" xml:space="preserve"><value>waiting for removal</value></data>
   <data name="Inst_StatusPendingRestart" xml:space="preserve"><value>waiting for restart</value></data>
   <data name="Inst_StatusUnknown" xml:space="preserve"><value>version unknown</value></data>
   <data name="Inst_Inactive" xml:space="preserve"><value>inactive: {0}</value></data>
   <data name="Inst_MissingInYakList" xml:space="preserve"><value>not in yak list</value></data>
   <data name="Inst_MissingInProfile" xml:space="preserve"><value>in yak list ({0}), not in profile</value></data>
-  <data name="Inst_VersionMismatch" xml:space="preserve"><value>yak list: {0}</value></data>
+  <data name="Inst_VersionMismatch" xml:space="preserve"><value>The folder version ({0}) differs from the version Rhino expects ({1}) — Rhino may not load the plugin</value></data>
   <data name="Inst_NotInCatalog" xml:space="preserve"><value>not in catalog</value></data>
   <data name="Inst_OpenFolder" xml:space="preserve"><value>Open folder</value></data>
   <data name="Inst_ShowInCatalog" xml:space="preserve"><value>Show in catalog</value></data>
   <data name="Inst_Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="Inst_ColName" xml:space="preserve"><value>Package</value></data>
   <data name="Inst_ColVersion" xml:space="preserve"><value>Version</value></data>
-  <data name="Inst_ColSource" xml:space="preserve"><value>Source</value></data>
-  <data name="Inst_ColKind" xml:space="preserve"><value>Type</value></data>
   <data name="Inst_ColStatus" xml:space="preserve"><value>Status</value></data>
   <data name="Inst_ColUpdate" xml:space="preserve"><value>Update</value></data>
   <data name="Inst_AllTargets" xml:space="preserve"><value>Summary for all installed Rhino versions</value></data>
+  <data name="Dlg_Close" xml:space="preserve"><value>Close</value></data>
   <data name="Dlg_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Dl_Folder" xml:space="preserve"><value>Downloads folder: {0}</value></data>
   <data name="Dl_OpenFolder" xml:space="preserve"><value>Open folder</value></data>
@@ -163,6 +160,12 @@
   <data name="Dl_LibraryEmpty" xml:space="preserve"><value>No downloaded files.</value></data>
   <data name="Dl_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Dl_Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Dl_StatusMb" xml:space="preserve"><value>{0:0.0} / {1:0.0} MB</value></data>
+  <data name="Dl_StatusOne" xml:space="preserve"><value>DOWNLOADING {0}</value></data>
+  <data name="Dl_StatusMany" xml:space="preserve"><value>DOWNLOADING {0} OF {1}</value></data>
+  <data name="Dl_StatusError" xml:space="preserve"><value>DOWNLOAD: ERROR {0}</value></data>
+  <data name="Dl_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Dl_Restarted" xml:space="preserve"><value>The server cannot resume the download — the file is downloaded again.</value></data>
   <data name="Dl_Reveal" xml:space="preserve"><value>Show in folder</value></data>
   <data name="Dl_Delete" xml:space="preserve"><value>Delete file</value></data>
   <data name="Dl_DeleteTitle" xml:space="preserve"><value>Delete file</value></data>
@@ -175,7 +178,6 @@
   <data name="Dl_State_Failed" xml:space="preserve"><value>error</value></data>
   <data name="Dl_State_Cancelled" xml:space="preserve"><value>cancelled</value></data>
   <data name="Dl_Missing" xml:space="preserve"><value>file removed outside YakUI</value></data>
-  <data name="Card_DownloadAll" xml:space="preserve"><value>Download all distributions</value></data>
   <data name="Card_DownloadQueued" xml:space="preserve"><value>Added to downloads: {0}</value></data>
   <data name="Card_NothingToDownload" xml:space="preserve"><value>No suitable distribution to download.</value></data>
   <data name="Card_FileGone" xml:space="preserve"><value>The file was removed from the server.</value></data>
@@ -266,18 +268,6 @@ YakUI will run exactly this file (by SHA-256). Trust it?</value></data>
   <data name="Card_GhUserObjects" xml:space="preserve"><value>User objects (.ghuser)</value></data>
   <data name="Card_GhDefinitions" xml:space="preserve"><value>Definitions (.gh, .ghx)</value></data>
   <data name="Card_FilesCount" xml:space="preserve"><value>{0} files</value></data>
-  <data name="Net_Title" xml:space="preserve"><value>Network</value></data>
-  <data name="Net_ModeSystem" xml:space="preserve"><value>System (as in Windows)</value></data>
-  <data name="Net_ModeNone" xml:space="preserve"><value>No proxy</value></data>
-  <data name="Net_ModeManual" xml:space="preserve"><value>Manual</value></data>
-  <data name="Net_Apply" xml:space="preserve"><value>Apply</value></data>
-  <data name="Net_Check" xml:space="preserve"><value>Check connection</value></data>
-  <data name="Net_Checking" xml:space="preserve"><value>Checking…</value></data>
-  <data name="Net_Applied" xml:space="preserve"><value>Network settings applied: new requests use the selected mode.</value></data>
-  <data name="Net_BadAddress" xml:space="preserve"><value>Proxy address: “host:port” or “socks5://host:port”.</value></data>
-  <data name="Net_StepOk" xml:space="preserve"><value>✓ {0}: {1}</value></data>
-  <data name="Net_StepFailed" xml:space="preserve"><value>✗ {0}: {1}</value></data>
-  <data name="Net_Hint" xml:space="preserve"><value>The mode applies immediately to all YakUI requests (catalog, .yak files, icons) and is passed to yak.exe via environment variables. Proxy login and password are not supported. yak from Rhino 7 runs on .NET Framework and may not support SOCKS; this does not matter for installation — yak installs from a file already downloaded by YakUI.</value></data>
   <data name="Lc_AutoUpdateOn" xml:space="preserve"><value>{0}: “Automatically update packages when Rhino starts” is on in the Rhino Package Manager — Rhino will update packages at startup, including those pinned in YakUI.</value></data>
   <data name="Lc_ConfirmChange" xml:space="preserve"><value>Change {0} version: {1} → {2} in {3}?</value></data>
   <data name="Lc_Newest" xml:space="preserve"><value>the newest suitable</value></data>
@@ -286,7 +276,7 @@ YakUI will run exactly this file (by SHA-256). Trust it?</value></data>
   <data name="Lc_ChangeTitle" xml:space="preserve"><value>Change version</value></data>
   <data name="Lc_ChangeButton" xml:space="preserve"><value>Change</value></data>
   <data name="Lc_Changed" xml:space="preserve"><value>{0}: {1} → {2} ({3}).</value></data>
-  <data name="Lc_ChangeFailed" xml:space="preserve"><value>Version change failed: {0}</value></data>
+  <data name="Lc_ChangeFailed" xml:space="preserve"><value>Could not change the version: {0}</value></data>
   <data name="Lc_PinTitle" xml:space="preserve"><value>Pin version</value></data>
   <data name="Lc_PinButton" xml:space="preserve"><value>Pin</value></data>
   <data name="Lc_PinAutoUpdateWarning" xml:space="preserve"><value>Pin {0} {1} in {2}?
@@ -317,7 +307,7 @@ YakUI will run exactly this file (by SHA-256). Trust it?</value></data>
   <data name="Lc_Updating" xml:space="preserve"><value>Updating packages in {0}</value></data>
   <data name="Lc_Changing" xml:space="preserve"><value>Changing version {0} → {1}</value></data>
   <data name="Un_ConfirmMany" xml:space="preserve"><value>Remove {0} packages from {1}? All versions will be removed:</value></data>
-  <data name="Card_Pin" xml:space="preserve"><value>Pin version</value></data>
+  <data name="Card_Pin" xml:space="preserve"><value>Pin</value></data>
   <data name="Card_Unpin" xml:space="preserve"><value>Unpin</value></data>
   <data name="Set_YakCheck" xml:space="preserve"><value>Check for yak updates</value></data>
   <data name="Set_OpenWizard" xml:space="preserve"><value>First-run wizard…</value></data>
@@ -351,6 +341,8 @@ YakUI will run exactly this file (by SHA-256). Trust it?</value></data>
   <data name="Wiz_Finish" xml:space="preserve"><value>Done</value></data>
   <data name="Wiz_Skip" xml:space="preserve"><value>Skip</value></data>
   <data name="Wiz_NoRhino" xml:space="preserve"><value>No installed Rhino 6+ found. Catalog, downloads and inspection work without Rhino.</value></data>
+  <data name="Io_CatalogAsManual" xml:space="preserve"><value>This package is in the Rhino Packages catalog: installed not as a package, it will not be checked for updates and becomes manual.</value></data>
+  <data name="Io_RhpOnlyPackage" xml:space="preserve"><value>The archive contains Rhino plug-ins (.rhp) — they work only when installed as a package.</value></data>
   <data name="Io_WindowTitle" xml:space="preserve"><value>Install</value></data>
   <data name="Io_Title" xml:space="preserve"><value>Install {0} {1} for {2}</value></data>
   <data name="Io_ModeStandard" xml:space="preserve"><value>Standard profile</value></data>
@@ -362,7 +354,6 @@ YakUI will run exactly this file (by SHA-256). Trust it?</value></data>
   <data name="Io_Folder" xml:space="preserve"><value>Folder</value></data>
   <data name="Io_OtherFolder" xml:space="preserve"><value>Other folder…</value></data>
   <data name="Io_NoRoots" xml:space="preserve"><value>Custom folders are added in Settings or with “Other folder…”.</value></data>
-  <data name="Io_GhLinkShared" xml:space="preserve"><value>A .ghlink in Grasshopper\Libraries applies to every Rhino version with Grasshopper: {0}.</value></data>
   <data name="Io_GhLinkIncompatible" xml:space="preserve"><value>Distribution {0} was built for Rhino {2}. It may not load in {1}.</value></data>
   <data name="Io_Duplicate" xml:space="preserve"><value>{0} is already installed {1} for this Rhino version — double loading or an assembly conflict is possible (FR-47).</value></data>
   <data name="Io_InStandard" xml:space="preserve"><value>in the standard profile</value></data>
@@ -375,7 +366,7 @@ YakUI will run exactly this file (by SHA-256). Trust it?</value></data>
 Rhino versions are chosen in its window. YakUI does not track this installation.</value></data>
   <data name="Imp_RhiButton" xml:space="preserve"><value>Run</value></data>
   <data name="Imp_RhiLaunched" xml:space="preserve"><value>Rhino Installer Engine started for {0}.</value></data>
-  <data name="Imp_Failed" xml:space="preserve"><value>Import of {0} failed: {1}</value></data>
+  <data name="Imp_Failed" xml:space="preserve"><value>Could not import {0}: {1}</value></data>
   <data name="Imp_NeedTarget" xml:space="preserve"><value>Select an installed Rhino version in the list — the import goes to it.</value></data>
   <data name="Imp_Running" xml:space="preserve"><value>Importing {0}</value></data>
   <data name="Imp_AddFile" xml:space="preserve"><value>Add file…</value></data>
@@ -397,6 +388,7 @@ Folder: {2}</value></data>
 {0}
 
 To load: drag the .rhp into the Rhino window or open PluginManager → Install… and select the file.</value></data>
+  <data name="Cp_CopyPath" xml:space="preserve"><value>Copy path</value></data>
   <data name="Cp_OpenFolder" xml:space="preserve"><value>Open folder</value></data>
   <data name="Inst_ModeCustom" xml:space="preserve"><value>custom</value></data>
   <data name="Inst_ModeUnpack" xml:space="preserve"><value>extracted</value></data>
@@ -467,4 +459,347 @@ Move the YakUI folder to a writable location (for example, C:\Tools\YakUI or you
   <data name="Hosts_OpenButton" xml:space="preserve"><value>Open</value></data>
   <data name="Hosts_PickExe" xml:space="preserve"><value>Choose an editor</value></data>
   <data name="Hosts_PickExeFilter" xml:space="preserve"><value>Programs</value></data>
+  <data name="Set_DownloadsSize" xml:space="preserve"><value>Downloads folder: {0}; temporary install folder: {1}.</value></data>
+  <data name="Set_CleanDownloads" xml:space="preserve"><value>Clear downloads</value></data>
+  <data name="Set_CleanDownloadsConfirm" xml:space="preserve"><value>Delete .yak files downloaded with “Download .yak” and temporary install files? Installed packages are not affected; a rollback downloads the file again.</value></data>
+  <data name="Set_CleanDownloadsButton" xml:space="preserve"><value>Clear</value></data>
+  <data name="Set_CleanDownloadsDone" xml:space="preserve"><value>Files deleted: {0}.</value></data>
+  <data name="Cat_SortFavorites" xml:space="preserve"><value>Favorites</value></data>
+  <data name="Cat_OnlyFavorites" xml:space="preserve"><value>Favorites</value></data>
+  <data name="Fav_Tip" xml:space="preserve"><value>Favorites: add or remove (for all Rhino versions)</value></data>
+  <data name="Prog_Downloading" xml:space="preserve"><value>Downloading…</value></data>
+  <data name="Prog_DownloadingPercent" xml:space="preserve"><value>Downloading {0}%</value></data>
+  <data name="Prog_Verifying" xml:space="preserve"><value>Verifying</value></data>
+  <data name="Prog_Installing" xml:space="preserve"><value>Installing</value></data>
+  <data name="Prog_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Prog_FailedTip" xml:space="preserve"><value>Error: {0}</value></data>
+  <data name="Card_Reinstall" xml:space="preserve"><value>Reinstall</value></data>
+  <data name="Card_ReinstallConfirm" xml:space="preserve"><value>Reinstall {0} {1} in {2}? The folder of this version will be replaced with a fresh copy (built-in installer, atomic: on error the current one stays).</value></data>
+  <data name="Card_InstalledDistribution" xml:space="preserve"><value>installed</value></data>
+  <data name="Card_FrameworkRoot" xml:space="preserve"><value>no subfolders (shared assembly)</value></data>
+  <data name="Why_NoPackage" xml:space="preserve"><value>Select a package in the list.</value></data>
+  <data name="Why_Busy" xml:space="preserve"><value>An install or removal is in progress — wait for it to finish.</value></data>
+  <data name="Why_Refreshing" xml:space="preserve"><value>The package state is being refreshed — select the package again.</value></data>
+  <data name="Why_NoVersion" xml:space="preserve"><value>Select a version in the list.</value></data>
+  <data name="Why_NoDistribution" xml:space="preserve"><value>This version has no distribution for the selected Rhino version.</value></data>
+  <data name="Why_VersionInstalled" xml:space="preserve"><value>This version is already installed — use “Reinstall”.</value></data>
+  <data name="Why_UseChangeVersion" xml:space="preserve"><value>The package is already installed — use “Switch to this version” for another version.</value></data>
+  <data name="Why_VersionNotInstalled" xml:space="preserve"><value>This version is not installed — select the installed version in the list.</value></data>
+  <data name="Why_NotInstalledUseInstall" xml:space="preserve"><value>The package is not installed — use “Install”.</value></data>
+  <data name="Why_VersionInstalledPickOther" xml:space="preserve"><value>This version is already installed — select another version in the list.</value></data>
+  <data name="Why_NotInstalled" xml:space="preserve"><value>The package is not installed in this Rhino version.</value></data>
+  <data name="Set_YakDelete" xml:space="preserve"><value>Delete downloaded</value></data>
+  <data name="Set_YakDeleteButton" xml:space="preserve"><value>Delete</value></data>
+  <data name="Set_YakDeleteConfirm" xml:space="preserve"><value>Delete the downloaded yak build {0}? The folder will be removed from disk:
+{1}
+
+The built-in Rhino yak is not affected.</value></data>
+  <data name="Set_YakDeleted" xml:space="preserve"><value>yak build {0} deleted.</value></data>
+  <data name="Set_YakDeleteFailed" xml:space="preserve"><value>Not deleted: {0}</value></data>
+  <data name="Cat_Counter" xml:space="preserve"><value>PACKAGES FOR RHINO {0} · OF {1}</value></data>
+  <data name="Cat_CounterAny" xml:space="preserve"><value>PACKAGES · OF {0}</value></data>
+  <data name="Inst_Counter" xml:space="preserve"><value>INSTALLED IN RHINO {0}</value></data>
+  <data name="Inst_CounterAll" xml:space="preserve"><value>INSTALLED IN ALL RHINO</value></data>
+  <data name="Cat_ViewTiles" xml:space="preserve"><value>Tiles</value></data>
+  <data name="Cat_ViewList" xml:space="preserve"><value>List</value></data>
+  <data name="Cat_Filters" xml:space="preserve"><value>Filters</value></data>
+  <data name="Cat_FilterCompat" xml:space="preserve"><value>Compatibility</value></data>
+  <data name="Cat_FilterPlatform" xml:space="preserve"><value>Platform</value></data>
+  <data name="Cat_FilterShow" xml:space="preserve"><value>Show</value></data>
+  <data name="Cat_OnlyFavoritesStar" xml:space="preserve"><value>★ Favorites</value></data>
+  <data name="Cat_FilterDone" xml:space="preserve"><value>Done</value></data>
+  <data name="Cat_FilterReset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Tile_Installed" xml:space="preserve"><value>● inst.</value></data>
+  <data name="Card_InFavorites" xml:space="preserve"><value>★ In favorites</value></data>
+  <data name="Card_AddFavorite" xml:space="preserve"><value>☆ Add to favorites</value></data>
+  <data name="Card_StatInstalled" xml:space="preserve"><value>installed</value></data>
+  <data name="Card_StatForTarget" xml:space="preserve"><value>for target</value></data>
+  <data name="Card_StatDownloads" xml:space="preserve"><value>downloads</value></data>
+  <data name="Tile_UpdateTo" xml:space="preserve"><value>update → {0}</value></data>
+  <data name="About_Title" xml:space="preserve"><value>About</value></data>
+  <data name="About_Data" xml:space="preserve"><value>Data</value></data>
+  <data name="About_Logs" xml:space="preserve"><value>Logs</value></data>
+  <data name="About_OpenFolder" xml:space="preserve"><value>Open folder</value></data>
+  <data name="About_CopyReport" xml:space="preserve"><value>Copy report</value></data>
+  <data name="About_SaveReport" xml:space="preserve"><value>Save report…</value></data>
+  <data name="About_ReportCopied" xml:space="preserve"><value>The environment report is copied to the clipboard.</value></data>
+  <data name="About_ReportSaved" xml:space="preserve"><value>Report saved: {0}</value></data>
+  <data name="About_Redirected" xml:space="preserve"><value>YakUI was started from inside the app {0}: Windows redirects writes to {1}. Start YakUI from the Start menu.</value></data>
+  <data name="Io_ModeGhLibraries" xml:space="preserve"><value>Libraries</value></data>
+  <data name="Io_ModeGhLibrariesHint" xml:space="preserve"><value>The whole plug-in folder (with native libraries) goes to {0}, .ghuser objects to UserObjects. The plug-in is not loaded in Rhino versions that are not checked. No version in the path; removal uses the YakUI registry.</value></data>
+  <data name="Inst_ModeGhLibraries" xml:space="preserve"><value>Grasshopper Libraries</value></data>
+  <data name="Inst_SourceBuilt" xml:space="preserve"><value>built from archive</value></data>
+  <data name="Inst_GroupPackages" xml:space="preserve"><value>Package Manager</value></data>
+  <data name="Inst_GroupThirdParty" xml:space="preserve"><value>Third-party</value></data>
+  <data name="Inst_GroupPackagesCount" xml:space="preserve"><value>Package Manager · {0}</value></data>
+  <data name="Inst_GroupThirdPartyCount" xml:space="preserve"><value>Third-party · {0}</value></data>
+  <data name="Inst_OpenSource" xml:space="preserve"><value>Open source file</value></data>
+  <data name="Inst_ThirdPartyHint" xml:space="preserve"><value>Third-party plug-ins: imported files, archives, packages built from archives, Grasshopper Libraries and custom folders. Updates are not checked for them.</value></data>
+  <data name="Io_ModePackage" xml:space="preserve"><value>Packages</value></data>
+  <data name="Io_ModePackageHint" xml:space="preserve"><value>A local package in packages of the checked Rhino versions, like catalog packages. Nothing is published to the server.</value></data>
+  <data name="Io_TargetsCaption" xml:space="preserve"><value>Rhino versions</value></data>
+  <data name="Io_PassportCaption" xml:space="preserve"><value>Package passport</value></data>
+  <data name="Io_PassportName" xml:space="preserve"><value>Name</value></data>
+  <data name="Io_PassportVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="Io_PassportDescription" xml:space="preserve"><value>Description</value></data>
+  <data name="Io_VersionFromGrasshopper" xml:space="preserve"><value>from the plug-in: version in GH_AssemblyInfo (read from the file, no code run)</value></data>
+  <data name="Io_VersionFromBuildDate" xml:space="preserve"><value>from the build date of .gha/.rhp (file header)</value></data>
+  <data name="Io_VersionFromFileDate" xml:space="preserve"><value>from the file date in the archive: the build date in the file is invalid</value></data>
+  <data name="Io_VersionDraft" xml:space="preserve"><value>draft: today's date — the build date in the file is invalid</value></data>
+  <data name="Io_FileVersionHint" xml:space="preserve"><value>file version {0} — a hint only</value></data>
+  <data name="Io_BadVersion" xml:space="preserve"><value>The package version must be a number like 1.2.3 or 2016.2.1.</value></data>
+  <data name="Io_NoTargetsChecked" xml:space="preserve"><value>Check at least one Rhino version.</value></data>
+  <data name="Io_Mode" xml:space="preserve"><value>Install mode</value></data>
+  <data name="Imp_Analyzing" xml:space="preserve"><value>Analyzing plug-in {0}</value></data>
+  <data name="Imp_SameGhaName" xml:space="preserve"><value>Rhino already has the package {0} with the same file {1} — the same name is suggested (a new version of that package) instead of “{2}”.</value></data>
+  <data name="Imp_CatalogName" xml:space="preserve"><value>The name “{0}” matches a Package Manager catalog package: Rhino may offer to replace it with the server one.</value></data>
+  <data name="Imp_ScriptsTitle" xml:space="preserve"><value>Python module already exists</value></data>
+  <data name="Imp_ScriptsText" xml:space="preserve"><value>The scripts folder already has files with the same names that YakUI did not install:
+{0}
+Overwrite them with this plug-in's modules?</value></data>
+  <data name="Imp_ScriptsKeep" xml:space="preserve"><value>Keep existing</value></data>
+  <data name="Imp_ScriptsOverwrite" xml:space="preserve"><value>Overwrite</value></data>
+  <data name="Imp_AlreadyTitle" xml:space="preserve"><value>Plug-in already installed</value></data>
+  <data name="Imp_AlreadyInstalled" xml:space="preserve"><value>A plug-in with the same file ({0}) is already installed:</value></data>
+  <data name="Imp_AlreadyLine" xml:space="preserve"><value>• {0} {1} — {2}, {3}: {4}</value></data>
+  <data name="Imp_InstallAnyway" xml:space="preserve"><value>Install anyway</value></data>
+  <data name="Imp_PackageInstalled" xml:space="preserve"><value>{0} {1} → {2}: {3}</value></data>
+  <data name="Inst_FailedMarker" xml:space="preserve"><value>Could not</value></data>
+  <data name="Inst_Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Imp_PackageFailed" xml:space="preserve"><value>Could not install {2} into {0}: {1}</value></data>
+  <data name="Upd_Footer" xml:space="preserve"><value>YakUI {0} available ↗</value></data>
+  <data name="Upd_About" xml:space="preserve"><value>YakUI {0} available, released {1} ↗</value></data>
+  <data name="Upd_UpToDate" xml:space="preserve"><value>You have the latest version ({0}).</value></data>
+  <data name="Upd_Failed" xml:space="preserve"><value>Could not check for updates (no network or GitHub unavailable).</value></data>
+  <data name="Upd_Check" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Upd_CheckEnabled" xml:space="preserve"><value>Check for YakUI updates</value></data>
+  <data name="Inst_UpdatesOnly" xml:space="preserve"><value>with updates: {0}</value></data>
+  <data name="Inst_AllRhino" xml:space="preserve"><value>all Rhino versions</value></data>
+  <data name="Inst_ConfirmThirdParty" xml:space="preserve"><value>Remove third-party plug-ins ({0})?</value></data>
+  <data name="Inst_PanelPackages" xml:space="preserve"><value>Package Manager</value></data>
+  <data name="Inst_PanelThirdParty" xml:space="preserve"><value>Third-party</value></data>
+  <data name="Inst_PanelTitle" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Inst_SourceUnverified" xml:space="preserve"><value>not verified with the server</value></data>
+  <data name="Inst_PanelScanning" xml:space="preserve"><value>Scanning…</value></data>
+  <data name="Py_LeftoversConfirm" xml:space="preserve"><value>Python modules of this plugin are left in scripts folders (installed earlier or not by YakUI). Move them to the Recycle Bin?</value></data>
+  <data name="Py_LeftoversRemoved" xml:space="preserve"><value>Python modules moved to the Recycle Bin: {0}</value></data>
+  <data name="Inst_PanelEmpty" xml:space="preserve"><value>Empty</value></data>
+  <data name="Io_ModeCatalogHint" xml:space="preserve"><value>The file is recognised as a catalog package: it is installed into packages of the selected Rhino versions, and updates are checked.</value></data>
+  <data name="Io_ModeCatalogUnverified" xml:space="preserve"><value>The file is recognised by name and version from the cached catalog: there is no network, so the size is not verified with the server. It is checked at the next start with network.</value></data>
+  <data name="Imp_Recognizing" xml:space="preserve"><value>Checking {0} with the server (file size)</value></data>
+  <data name="Inst_VersionNotOnServer" xml:space="preserve"><value>this version is not on the server</value></data>
+  <data name="Wiz_CheckTimeout" xml:space="preserve"><value>The server is slow — the check for newer yak builds continues in the background. You can skip or press Done.</value></data>
+  <data name="Catalog_StatusRefreshing" xml:space="preserve"><value>Updating the catalog…</value></data>
+  <data name="Catalog_RefreshTip" xml:space="preserve"><value>Update the catalog now (F5)</value></data>
+  <data name="Card_ShowArchive" xml:space="preserve"><value>Show archive contents</value></data>
+  <data name="Set_AutoInspectArchive" xml:space="preserve"><value>Show archive contents automatically</value></data>
+  <data name="Set_PathWatermark" xml:space="preserve"><value>Path: ..\plugs, %USERPROFILE%\plugs or D:\plugs</value></data>
+  <data name="Set_PathApply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Set_PathAdd" xml:space="preserve"><value>Add by path</value></data>
+  <data name="Set_YakPathWatermark" xml:space="preserve"><value>Own yak.exe: ..\yak\yak.exe or %LOCALAPPDATA%\…\yak.exe</value></data>
+  <data name="Loose_RhinoRunning" xml:space="preserve"><value>Rhino is running: Grasshopper holds the loaded plug-ins. Close Rhino and remove again.</value></data>
+  <data name="Loose_Confirm" xml:space="preserve"><value>Move to the Windows Recycle Bin ({0}):</value></data>
+  <data name="Loose_LinkKept" xml:space="preserve"><value>(link only; the folder {0} stays)</value></data>
+  <data name="Loose_Title" xml:space="preserve"><value>Move to Recycle Bin</value></data>
+  <data name="Loose_Button" xml:space="preserve"><value>Move to Recycle Bin</value></data>
+  <data name="Loose_Recycled" xml:space="preserve"><value>{0}: moved to the Recycle Bin — {1}</value></data>
+  <data name="Loose_Failed" xml:space="preserve"><value>{0}: could not move to the Recycle Bin — {1}</value></data>
+  <data name="Loose_SourceLibraries" xml:space="preserve"><value>Grasshopper Libraries</value></data>
+  <data name="Loose_SourceLink" xml:space="preserve"><value>.ghlink link</value></data>
+  <data name="Loose_SourceUserObjects" xml:space="preserve"><value>UserObjects</value></data>
+  <data name="Inst_LoadsTwice" xml:space="preserve"><value>loaded twice</value></data>
+  <data name="Inst_NameInCatalog" xml:space="preserve"><value>the catalog has a package with this name</value></data>
+  <data name="Loose_SourceSettings" xml:space="preserve"><value>folder from Grasshopper settings</value></data>
+  <data name="Loose_RemoveInSettings" xml:space="preserve"><value>remove it in Grasshopper settings</value></data>
+  <data name="Io_TrustWarning" xml:space="preserve"><value>Install plug-ins only from sources you trust.</value></data>
+  <data name="Io_VersionFromFolderName" xml:space="preserve"><value>from the folder or archive name</value></data>
+  <data name="Io_VersionFromFileVersion" xml:space="preserve"><value>from the .gha/.rhp file version</value></data>
+  <data name="Io_LowerThanInstalled" xml:space="preserve"><value>This version is lower than the installed one ({0})</value></data>
+  <data name="Io_UseBuildDate" xml:space="preserve"><value>Use build date</value></data>
+  <data name="Card_Type_Grasshopper" xml:space="preserve"><value>Grasshopper plug-in</value></data>
+  <data name="Card_Type_Rhino" xml:space="preserve"><value>Rhino plug-in</value></data>
+  <data name="Card_Type_Mixed" xml:space="preserve"><value>Rhino and Grasshopper</value></data>
+  <data name="Cat_Marked" xml:space="preserve"><value>Checked: {0}</value></data>
+  <data name="Cat_InstallMarked" xml:space="preserve"><value>Install checked</value></data>
+  <data name="Cat_DownloadMarked" xml:space="preserve"><value>Download checked</value></data>
+  <data name="Cat_BulkNoTarget" xml:space="preserve"><value>Choose an installed Rhino version in the header.</value></data>
+  <data name="Cat_BulkSkipped" xml:space="preserve"><value>{0}: no suitable distribution for this Rhino version</value></data>
+  <data name="Cat_ColInstalled" xml:space="preserve"><value>Installed</value></data>
+  <data name="Dl_ColFile" xml:space="preserve"><value>File</value></data>
+  <data name="Dl_ColProgress" xml:space="preserve"><value>Progress</value></data>
+  <data name="Dl_ColTag" xml:space="preserve"><value>Tag</value></data>
+  <data name="Dl_ColSize" xml:space="preserve"><value>Size</value></data>
+  <data name="Dl_ColDate" xml:space="preserve"><value>Date</value></data>
+  <data name="Loose_Misplaced" xml:space="preserve"><value>User objects (.ghuser, {0}) are in Libraries — Grasshopper does not load them</value></data>
+  <data name="Loose_MisplacedCount" xml:space="preserve"><value>.ghuser misplaced: {0}</value></data>
+  <data name="Loose_MoveButton" xml:space="preserve"><value>Move to UserObjects</value></data>
+  <data name="Loose_MoveConflict" xml:space="preserve"><value>UserObjects already has files with these names ({0}):</value></data>
+  <data name="Loose_MoveTitle" xml:space="preserve"><value>Move to UserObjects</value></data>
+  <data name="Loose_MoveSkip" xml:space="preserve"><value>Skip matching</value></data>
+  <data name="Loose_MoveReplace" xml:space="preserve"><value>Replace</value></data>
+  <data name="Loose_Moved" xml:space="preserve"><value>{0}: moved .ghuser — {1}, skipped — {2}; folder {3}</value></data>
+  <data name="Rir_RevitRunning" xml:space="preserve"><value>Revit is running — RIR_PluginManager may disable plug-ins for the session.</value></data>
+  <data name="Loose_BoundGuid" xml:space="preserve"><value>objects ({0}) bound by component GUID</value></data>
+  <data name="Inst_PythonModules" xml:space="preserve"><value>Python modules in scripts: {0}</value></data>
+  <data name="Inst_PythonMissing" xml:space="preserve"><value>missing Python module {0}</value></data>
+  <data name="Loose_BoundFolder" xml:space="preserve"><value>user objects ({0}) bound by folder name</value></data>
+  <data name="Loose_BoundTab" xml:space="preserve"><value>user objects ({1}) bound by tab {0}</value></data>
+  <data name="Share_Button" xml:space="preserve"><value>Share</value></data>
+  <data name="Share_List" xml:space="preserve"><value>List (.txt)</value></data>
+  <data name="Share_Archive" xml:space="preserve"><value>Archive (.zip)</value></data>
+  <data name="Share_LicenseWarning" xml:space="preserve"><value>You are passing on files of other people's plug-ins. Make sure the licence allows it.</value></data>
+  <data name="Share_Saved" xml:space="preserve"><value>Saved: {0}</value></data>
+  <data name="Share_Failed" xml:space="preserve"><value>Could not save: {0}</value></data>
+  <data name="Share_OwnFolder" xml:space="preserve"><value>own folder</value></data>
+  <data name="Share_OpenTitle" xml:space="preserve"><value>{0} · Rhino {1}</value></data>
+  <data name="Share_OpenWindow" xml:space="preserve"><value>Open list</value></data>
+  <data name="Share_InstallChecked" xml:space="preserve"><value>Install checked</value></data>
+  <data name="Share_NeedsFile" xml:space="preserve"><value>file needed</value></data>
+  <data name="Share_NeedsFileHint" xml:space="preserve"><value>Grey rows need the plug-in file — find it on Food4Rhino or ask for the archive.</value></data>
+  <data name="Share_VersionReplaced" xml:space="preserve"><value>(version {0} is not on the server — the newest was installed)</value></data>
+  <data name="Inst_CopyPath" xml:space="preserve"><value>Copy path</value></data>
+  <data name="Inst_PathCopied" xml:space="preserve"><value>Path copied: {0}</value></data>
+  <data name="Cat_ShowMarked" xml:space="preserve"><value>Show checked</value></data>
+  <data name="Cat_ClearMarked" xml:space="preserve"><value>Clear all</value></data>
+  <data name="Cat_InstallConfirmTitle" xml:space="preserve"><value>Install checked</value></data>
+  <data name="Cat_InstallConfirm" xml:space="preserve"><value>Will be installed into {0}:</value></data>
+  <data name="Cat_InstallConfirmSkipped" xml:space="preserve"><value>Skipped:</value></data>
+  <data name="Cat_InstallNone" xml:space="preserve"><value>None of the checked packages can be installed into this Rhino version.</value></data>
+  <data name="Cat_Install" xml:space="preserve"><value>Install</value></data>
+  <data name="Hdr_LanguageBusy" xml:space="preserve"><value>The language can be changed when this operation ends:</value></data>
+  <data name="Hdr_Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Hdr_Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Win_Minimize" xml:space="preserve"><value>Minimize</value></data>
+  <data name="Win_Maximize" xml:space="preserve"><value>Maximize</value></data>
+  <data name="Win_Restore" xml:space="preserve"><value>Restore</value></data>
+  <data name="Win_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Cat_RefreshTip" xml:space="preserve"><value>Refresh catalog</value></data>
+  <data name="Inst_RefreshTip" xml:space="preserve"><value>Refresh list</value></data>
+  <data name="Dlg_ShowFiles" xml:space="preserve"><value>Show files</value></data>
+  <data name="Dlg_HideFiles" xml:space="preserve"><value>Hide files</value></data>
+  <data name="Rm_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Rm_Objects" xml:space="preserve"><value>Objects</value></data>
+  <data name="Rm_ObjectsIn" xml:space="preserve"><value>{0} files in {1}</value></data>
+  <data name="Rm_Python" xml:space="preserve"><value>Python modules</value></data>
+  <data name="Rm_Files" xml:space="preserve"><value>Files</value></data>
+  <data name="Un_TitlePlugin" xml:space="preserve"><value>Uninstall plugin</value></data>
+  <data name="Un_ConfirmPlugin" xml:space="preserve"><value>Uninstall plugin {0} {1}?</value></data>
+  <data name="Un_ConfirmPlugins" xml:space="preserve"><value>Uninstall plugins ({0})?</value></data>
+  <data name="Deck_Count" xml:space="preserve"><value>Parts: {0}</value></data>
+  <data name="Deck_Assemblies" xml:space="preserve"><value>Assemblies</value></data>
+  <data name="Deck_Objects" xml:space="preserve"><value>Objects</value></data>
+  <data name="Deck_Python" xml:space="preserve"><value>Python modules</value></data>
+  <data name="Deck_BoundManual" xml:space="preserve"><value>Bound manually</value></data>
+  <data name="Deck_BoundGuid" xml:space="preserve"><value>Bound by component GUID</value></data>
+  <data name="Deck_BoundFolder" xml:space="preserve"><value>Bound by folder name</value></data>
+  <data name="Deck_BoundTab" xml:space="preserve"><value>Bound by tab {0}</value></data>
+  <data name="Deck_BoundAuto" xml:space="preserve"><value>Bound automatically</value></data>
+  <data name="Deck_BindTitle" xml:space="preserve"><value>Bind to plugin</value></data>
+  <data name="Deck_BindText" xml:space="preserve"><value>Objects “{0}” will be shown as part of the chosen plugin in all Rhino versions. Files are not moved.</value></data>
+  <data name="Deck_BindButton" xml:space="preserve"><value>Bind</value></data>
+  <data name="Deck_BindMenu" xml:space="preserve"><value>Bind to plugin…</value></data>
+  <data name="Deck_BindTip" xml:space="preserve"><value>Show these objects as part of a plugin. You can also drag the card onto the plugin.</value></data>
+  <data name="Deck_Unbind" xml:space="preserve"><value>Unbind</value></data>
+  <data name="Deck_Bound" xml:space="preserve"><value>“{0}” bound to “{1}”.</value></data>
+  <data name="Deck_Unbound" xml:space="preserve"><value>Unbound: {0}.</value></data>
+  <data name="Un_ToRecycle" xml:space="preserve"><value>Files will be moved to the Windows Recycle Bin.</value></data>
+  <data name="Card_LoadingRest" xml:space="preserve"><value>The latest version is shown. Loading the rest — the server is slow…</value></data>
+  <data name="Card_Updating" xml:space="preserve"><value>Updating the version list…</value></data>
+  <data name="Card_OnlyLatest" xml:space="preserve"><value>Only the latest version is available.</value></data>
+  <data name="Card_Timeout" xml:space="preserve"><value>timed out</value></data>
+  <data name="Status_TipAny" xml:space="preserve"><value>Works with any Rhino version.</value></data>
+  <data name="Status_TipSame" xml:space="preserve"><value>Built for Rhino {0}.</value></data>
+  <data name="Status_TipNewer" xml:space="preserve"><value>Requires Rhino {0} or newer; it cannot be installed into the selected version.</value></data>
+  <data name="Status_TipMac" xml:space="preserve"><value>Mac only; it cannot be installed on Windows.</value></data>
+  <data name="Runtime_Old" xml:space="preserve"><value>Plugin is built for {0}: it may have errors in Rhino {1} on {2}</value></data>
+  <data name="Runtime_OldShort" xml:space="preserve"><value>built for {0}</value></data>
+  <data name="Inst_ColPlaces" xml:space="preserve"><value>Places</value></data>
+  <data name="Deck_Prev" xml:space="preserve"><value>Previous part</value></data>
+  <data name="Deck_Next" xml:space="preserve"><value>Next part</value></data>
+  <data name="Tag_RhinoAny" xml:space="preserve"><value>Rhino version not specified</value></data>
+  <data name="Tag_RhinoFrom" xml:space="preserve"><value>Rhino {0} and newer</value></data>
+  <data name="Tag_From" xml:space="preserve"><value>{0} and newer</value></data>
+  <data name="Tag_OsAny" xml:space="preserve"><value>Windows and Mac</value></data>
+  <data name="Fit_NotFor" xml:space="preserve"><value>not for Rhino {0}</value></data>
+  <data name="Fit_BuiltForNewer" xml:space="preserve"><value>built for Rhino {0}</value></data>
+  <data name="Fit_For" xml:space="preserve"><value>for Rhino {0}</value></data>
+  <data name="Fit_Older" xml:space="preserve"><value>made for Rhino {0}, usually works in Rhino {1}</value></data>
+  <data name="Fit_Any" xml:space="preserve"><value>Rhino version not specified</value></data>
+  <data name="Fit_MacOnly" xml:space="preserve"><value>Mac only</value></data>
+  <data name="Fit_NeedMinor" xml:space="preserve"><value>needs Rhino {0}</value></data>
+  <data name="Fit_BlockedRuntime" xml:space="preserve"><value>Built for {0} — Rhino {1} will not load it</value></data>
+  <data name="Fit_BlockedRhino" xml:space="preserve"><value>The package is made for Rhino {0} — it will not install in Rhino {1}</value></data>
+  <data name="Fit_BlockedMinor" xml:space="preserve"><value>Needs Rhino {0} or newer — you have {1}</value></data>
+  <data name="Fit_WarnNewer" xml:space="preserve"><value>Built for Rhino {0} — may not work in Rhino {1}</value></data>
+  <data name="Fit_TipRuntime" xml:space="preserve"><value>Built for {0} — the selected Rhino will not load it.</value></data>
+  <data name="Fit_TipNewer" xml:space="preserve"><value>Built for Rhino {0} — may not work in the selected version.</value></data>
+  <data name="Fit_NoVersion" xml:space="preserve"><value>none</value></data>
+  <data name="Fit_Suitable" xml:space="preserve"><value>Version {1} suits Rhino {0}</value></data>
+  <data name="Fit_CheckOlder" xml:space="preserve"><value>Check older versions</value></data>
+  <data name="Fit_Checking" xml:space="preserve"><value>Checking {0}…</value></data>
+  <data name="Fit_NoneFound" xml:space="preserve"><value>Versions checked: {0} — none is suitable</value></data>
+  <data name="Fit_CheckingFile" xml:space="preserve"><value>Checking the package file…</value></data>
+  <data name="Fit_OnlyFor" xml:space="preserve"><value>{0} — only for Rhino {1}</value></data>
+  <data name="Same_Note" xml:space="preserve"><value>Rhino {0} already has {1} {2} — {3}, a different build</value></data>
+  <data name="Same_Manual" xml:space="preserve"><value>installed manually</value></data>
+  <data name="Same_Local" xml:space="preserve"><value>installed from a file</value></data>
+  <data name="Sw_Enable" xml:space="preserve"><value>Enable</value></data>
+  <data name="Sw_Disable" xml:space="preserve"><value>Disable</value></data>
+  <data name="Sw_EnableIn" xml:space="preserve"><value>Enable in Rhino {0}</value></data>
+  <data name="Sw_DisableIn" xml:space="preserve"><value>Disable in Rhino {0}</value></data>
+  <data name="Sw_EnableTitle" xml:space="preserve"><value>Enable in Rhino {0}</value></data>
+  <data name="Sw_DisableTitle" xml:space="preserve"><value>Disable in Rhino {0}</value></data>
+  <data name="Sw_DisabledIn" xml:space="preserve"><value>Disabled in Rhino {0}</value></data>
+  <data name="Sw_OnlyIn" xml:space="preserve"><value>Only in Rhino {0}</value></data>
+  <data name="Sw_NewRhino" xml:space="preserve"><value>Will also load in Rhino {0}: that version was installed later</value></data>
+  <data name="Sw_DisableConfirm" xml:space="preserve"><value>Disable {0} in Rhino {1}? An empty file is created next to the plug-in; the plug-in and other Rhino versions are not changed. Takes effect the next time Rhino starts.</value></data>
+  <data name="Sw_EnableConfirm" xml:space="preserve"><value>Enable {0} in Rhino {1}? The file that disables it is deleted. Takes effect the next time Rhino starts.</value></data>
+  <data name="Sw_Disabled" xml:space="preserve"><value>{0} is disabled in Rhino {1} from the next Rhino start.</value></data>
+  <data name="Sw_Enabled" xml:space="preserve"><value>{0} is enabled in Rhino {1} from the next Rhino start.</value></data>
+  <data name="Conf_Title" xml:space="preserve"><value>This plug-in is already there</value></data>
+  <data name="Conf_Text" xml:space="preserve"><value>Rhino {0} already loads {1} {2} with the same components. Grasshopper will not load both.</value></data>
+  <data name="Conf_Part" xml:space="preserve"><value>Components of the old one in the new package: {0} of {1} — the rest will be missing in Rhino {2}.</value></data>
+  <data name="Conf_All" xml:space="preserve"><value>The new package has all components of the old one: {0}.</value></data>
+  <data name="Conf_DisableOld" xml:space="preserve"><value>Disable the old one in Rhino {0}</value></data>
+  <data name="Conf_Skip" xml:space="preserve"><value>Do not install the new one</value></data>
+  <data name="Conf_CannotDisable" xml:space="preserve"><value>YakUI cannot disable the old one here: remove it or do not install the new one.</value></data>
+  <data name="Conf_Cancelled" xml:space="preserve"><value>installation cancelled — the existing plug-in is kept</value></data>
+  <data name="Gh2_Ask" xml:space="preserve"><value>The package contains a plug-in for Grasshopper 2 (alpha). Install Grasshopper 2?</value></data>
+  <data name="Gh2_AskYes" xml:space="preserve"><value>Install Grasshopper 2</value></data>
+  <data name="Gh2_AskNo" xml:space="preserve"><value>Install without it</value></data>
+  <data name="Gh2_IsOff" xml:space="preserve"><value>Grasshopper 2: disabled</value></data>
+  <data name="Gh2_ButtonOn" xml:space="preserve"><value>Grasshopper 2: enable</value></data>
+  <data name="Gh2_ButtonOff" xml:space="preserve"><value>Grasshopper 2: disable</value></data>
+  <data name="Gh2_OffConfirm" xml:space="preserve"><value>Disable the Grasshopper 2 part of {0}? The rest of the package keeps working. The files get the .off ending:</value></data>
+  <data name="Gh2_OnConfirm" xml:space="preserve"><value>Enable the Grasshopper 2 part of {0}? The .off ending is removed from the files:</value></data>
+  <data name="Gh2_OffDone" xml:space="preserve"><value>{0}: the Grasshopper 2 part is disabled.</value></data>
+  <data name="Gh2_OnDone" xml:space="preserve"><value>{0}: the Grasshopper 2 part is enabled.</value></data>
+  <data name="Gh2_OffOldRhino" xml:space="preserve"><value>The Grasshopper 2 part is disabled: Rhino {0} does not have it.</value></data>
+  <data name="Gh2_CloseRhino" xml:space="preserve"><value>Close Rhino and try again: the Grasshopper 2 plug-in list is changed only while Rhino is closed.</value></data>
+  <data name="Gh2_Register" xml:space="preserve"><value>For Grasshopper 2 to load the plug-in, add the file in its plug-in list with Install…:</value></data>
+  <data name="Gh2_NotAvailable" xml:space="preserve"><value>Grasshopper 2 for Rhino {0} was not found in the catalog</value></data>
+  <data name="Gh2_ListAdd" xml:space="preserve"><value>The plug-in path is added to the Grasshopper 2 plug-in list (a backup of the list is kept): {0}</value></data>
+  <data name="Gh2_ListRemove" xml:space="preserve"><value>The line added by YakUI is removed from the Grasshopper 2 plug-in list: {0}</value></data>
+  <data name="Gh2_Listed" xml:space="preserve"><value>The plug-in is in the Grasshopper 2 list and loads at the next start.</value></data>
+  <data name="Gh2_ListLater" xml:space="preserve"><value>Close Rhino but not YakUI: it adds the plug-in to the Grasshopper 2 list.</value></data>
+  <data name="Gh2_AskList" xml:space="preserve"><value>The package {0} contains a plug-in for Grasshopper 2. Add it to the Grasshopper 2 plug-in list?</value></data>
+  <data name="Gh2_AskListYes" xml:space="preserve"><value>Add</value></data>
+  <data name="Gh2_ReplaceAsk" xml:space="preserve"><value>{0} was updated to {1}. The Grasshopper 2 plug-in list has a line that was not added by YakUI: it points to the previous version of the package. Replace the path with the new version?</value></data>
+  <data name="Gh2_ReplaceNote" xml:space="preserve"><value>Other lines are not changed, a copy of the list is kept: {0}</value></data>
+  <data name="Gh2_ReplaceLater" xml:space="preserve"><value>Close Rhino but not YakUI: it updates the path in the Grasshopper 2 list.</value></data>
+  <data name="Gh2_ListUpdated" xml:space="preserve"><value>The Grasshopper 2 list is updated. You can close YakUI.</value></data>
+  <data name="Gh2_ListKept" xml:space="preserve"><value>The Grasshopper 2 list was not changed.</value></data>
+  <data name="Gh2_ListFailed" xml:space="preserve"><value>Could not update the Grasshopper 2 list, YakUI is trying again: {0}</value></data>
+  <data name="Gh2_ReplaceYes" xml:space="preserve"><value>Replace</value></data>
+  <data name="Gh2_RemoveAsk" xml:space="preserve"><value>{0}: version {1} is installed now, it has no Grasshopper 2 part. The Grasshopper 2 plug-in list still has a line that was not added by YakUI: it points to a file that no longer exists. Remove it?</value></data>
+  <data name="Gh2_RemoveYes" xml:space="preserve"><value>Remove line</value></data>
+  <data name="Io_TitleThirdParty" xml:space="preserve"><value>Install {0} {1}</value></data>
+  <data name="Io_MarkNote" xml:space="preserve"><value>The Windows “from the Internet” mark will be removed</value></data>
+  <data name="Io_UserObjectsShared" xml:space="preserve"><value>The .ghuser objects go to the shared UserObjects folder: they will also be visible in Rhino versions that are not checked.</value></data>
+  <data name="Motw_Blocked" xml:space="preserve"><value>The file is blocked by Windows — Rhino 7 will not load it</value></data>
+  <data name="Motw_Unblock" xml:space="preserve"><value>Unblock</value></data>
+  <data name="Motw_Title" xml:space="preserve"><value>Windows “from the Internet” mark</value></data>
+  <data name="Motw_Confirm" xml:space="preserve"><value>Remove the Windows “from the Internet” mark from the files of plug-in {0} ({1})? Do this only if you trust the source.</value></data>
+  <data name="Motw_Done" xml:space="preserve"><value>{0}: the Windows mark was removed from files: {1}. Restart Rhino if it is open.</value></data>
+  <data name="Motw_Left" xml:space="preserve"><value>The Windows mark could not be removed: {0}</value></data>
 </root>

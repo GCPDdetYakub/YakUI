@@ -61,9 +61,18 @@ public sealed class InstalledPackagesService
 
     public async Task<InstalledReport> GetAsync(RhinoTarget target, CancellationToken ct = default)
     {
-        var user = _scanner.Scan(target.UserPackagesDirectory);
-        var allUsers = _scanner.Scan(target.AllUsersPackagesDirectory);
+        var folders = Folders(target);
+        var (yak, list, problem) = await ListAsync(target, null, ct).ConfigureAwait(false);
+        return folders with { Yak = yak, YakList = list, YakListProblem = problem, Discrepancies = list is null ? [] : Compare(folders.UserPackages, list) };
+    }
 
+    /// <summary>0.4.17: только папки профилей — без yak, сразу.</summary>
+    public InstalledReport Folders(RhinoTarget target) =>
+        new(target, _scanner.Scan(target.UserPackagesDirectory), _scanner.Scan(target.AllUsersPackagesDirectory), null, null, null, []);
+
+    /// <summary><c>yak list</c> yak-а цели; <paramref name="timeout"/> — предел ожидания (null — по умолчанию).</summary>
+    public async Task<(YakTool? Yak, YakListResult? List, string? Problem)> ListAsync(RhinoTarget target, TimeSpan? timeout, CancellationToken ct)
+    {
         var yak = _library.SelectFor(target.Major);
         YakListResult? list = null;
         string? problem = null;
@@ -75,7 +84,7 @@ public sealed class InstalledPackagesService
         {
             try
             {
-                list = await _library.ListInstalledAsync(yak, target, ct).ConfigureAwait(false);
+                list = await _library.ListInstalledAsync(yak, target, ct, timeout).ConfigureAwait(false);
             }
             catch (Exception e) when (e is YakCliException or YakBindingException)
             {
@@ -83,26 +92,41 @@ public sealed class InstalledPackagesService
             }
         }
 
-        return new InstalledReport(target, user, allUsers, yak, list, problem, list is null ? [] : Compare(user, list));
+        return (yak, list, problem);
     }
 
+    /// <summary>
+    /// Сверка папок профиля с <c>yak list</c>. Пакет ищется по имени папки, затем по имени из <c>manifest.yml</c>
+    /// (<see cref="ProfilePackage.YakName"/>): yak показывает имя из манифеста, иначе одна установка давала две строки (0.4.18).
+    /// </summary>
     internal static IReadOnlyList<Discrepancy> Compare(IReadOnlyList<ProfilePackage> profile, YakListResult list)
     {
         var result = new List<Discrepancy>();
-        var yakByName = list.Packages
-            .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        var profileNames = new HashSet<string>(profile.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+        var left = list.Packages.ToList();
 
-        foreach (var p in profile)
+        YakListEntry? Take(string? name, string? version)
         {
-            if (!yakByName.TryGetValue(p.Name, out var y))
+            var same = left.Where(y => string.Equals(y.Name, name, StringComparison.OrdinalIgnoreCase)).ToList();
+            var found = same.FirstOrDefault(y => string.Equals(y.Version, version, StringComparison.OrdinalIgnoreCase)) ?? same.FirstOrDefault();
+            if (found is not null)
+                left.Remove(found);
+            return found;
+        }
+
+        // Сначала точные имена папок — чтобы псевдоним не забрал чужую строку.
+        var matched = profile.Select(p => (Package: p, Yak: Take(p.Name, p.ActiveVersion))).ToList();
+        foreach (var (p, exact) in matched)
+        {
+            var y = exact ?? Take(p.YakName, p.ActiveVersion);
+            if (y is null)
                 result.Add(new Discrepancy(p.Name, DiscrepancyKind.MissingInYakList, p.ActiveVersion, null));
             else if (!string.Equals(p.ActiveVersion, y.Version, StringComparison.OrdinalIgnoreCase))
                 result.Add(new Discrepancy(p.Name, DiscrepancyKind.VersionMismatch, p.ActiveVersion, y.Version));
         }
 
-        foreach (var y in list.Packages.Where(y => !profileNames.Contains(y.Name)))
+        // Имя, которое носит хоть одна папка (сама или по манифесту), — не «нет в профиле», даже если yak перечислил его дважды.
+        var known = new HashSet<string>(profile.SelectMany(p => new[] { p.Name, p.YakName }).OfType<string>(), StringComparer.OrdinalIgnoreCase);
+        foreach (var y in left.Where(y => !known.Contains(y.Name)))
             result.Add(new Discrepancy(y.Name, DiscrepancyKind.MissingInProfile, null, y.Version));
 
         return result;

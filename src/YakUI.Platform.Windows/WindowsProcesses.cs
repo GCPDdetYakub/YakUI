@@ -45,6 +45,49 @@ public sealed class WindowsRhinoProcessProbe : IRhinoProcessProbe
 
         return result;
     }
+
+    public IReadOnlyList<RunningRhino> FindRevit()
+    {
+        var result = new List<RunningRhino>();
+        foreach (var p in Process.GetProcessesByName("Revit"))
+        {
+            using (p)
+            {
+                DateTimeOffset started;
+                try
+                {
+                    started = p.StartTime.ToUniversalTime();
+                }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException)
+                {
+                    started = DateTimeOffset.MinValue; // запущен от администратора — время не читается, но процесс есть
+                }
+
+                result.Add(new RunningRhino(p.Id, p.ProcessName, started, true));
+            }
+        }
+
+        return result;
+    }
+
+    public bool IsAlive(int pid, DateTimeOffset? startedUtc)
+    {
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            if (startedUtc is not { } expected)
+                return true; // времени в журнале нет — по одному PID
+            return Math.Abs((p.StartTime.ToUniversalTime() - expected.UtcDateTime).TotalSeconds) <= 2;
+        }
+        catch (ArgumentException)
+        {
+            return false; // процесса с таким PID нет
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException)
+        {
+            return true; // процесс есть, но не читается (от администратора) — считаем живым: так безопаснее
+        }
+    }
 }
 
 /// <summary>Открывает папку в Проводнике (FR-58).</summary>

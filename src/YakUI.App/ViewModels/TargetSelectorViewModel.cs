@@ -46,8 +46,8 @@ public sealed class TargetListItem
 
     public static TargetListItem For(TargetChoice c) => c.Kind switch
     {
-        TargetChoiceKind.Installed => new(c, c.Target!.DisplayName, c.Target.InstallPath, InstalledTooltip(c.Target), false, false),
-        TargetChoiceKind.NotInstalled => new(c, string.Create(CultureInfo.InvariantCulture, $"Rhino {c.Major}"), Strings.Target_NotInstalledSuffix, null, false, false),
+        TargetChoiceKind.Installed => new(c, c.Target!.PickerName, c.Target.InstallPath, InstalledTooltip(c.Target), false, false),
+        TargetChoiceKind.NotInstalled => new(c, string.Create(CultureInfo.InvariantCulture, $"{c.Major}"), Strings.Target_NotInstalledSuffix, null, false, false),
         _ => new(c, Strings.Target_Any, null, null, false, false),
     };
 

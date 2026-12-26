@@ -91,8 +91,11 @@ public interface IProcessRunner
 {
     Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken = default);
 
-    /// <summary>С переменными окружения (FR-95a: прокси для yak); значение null — переменная удаляется.</summary>
-    Task<ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, IReadOnlyDictionary<string, string?>? environment, CancellationToken cancellationToken = default) =>
+    /// <summary>
+    /// Запуск в заданной рабочей папке: <c>yak spec</c> и <c>yak build</c> работают с текущей папкой (FR-101b).
+    /// Реализации без поддержки (фейки в тестах) запускают как обычно.
+    /// </summary>
+    Task<ProcessResult> RunInAsync(string fileName, IReadOnlyList<string> arguments, string workingDirectory, TimeSpan timeout, CancellationToken cancellationToken = default) =>
         RunAsync(fileName, arguments, timeout, cancellationToken);
 }
 
@@ -166,6 +169,19 @@ public interface IRhinoProcessProbe
 {
     /// <summary>Процессы, использующие Rhino из папки <paramref name="installPath"/>.</summary>
     IReadOnlyList<RunningRhino> FindRunning(string installPath);
+
+    /// <summary>FR-57b: запущенные Revit (с Rhino внутри или без, в том числе не читаемые — запущенные от администратора).</summary>
+    IReadOnlyList<RunningRhino> FindRevit() => [];
+
+    /// <summary>FR-57b: жив ли процесс журнала RIR — тот же PID и то же время запуска (допуск 2 с).</summary>
+    bool IsAlive(int pid, DateTimeOffset? startedUtc) => false;
+}
+
+/// <summary>Корзина Windows (FR-57): удалённое пользователь может вернуть.</summary>
+public interface IRecycleBin
+{
+    /// <summary>Переместить файл или папку в Корзину; исключение — не удалось.</summary>
+    void Recycle(string path);
 }
 
 /// <summary>Открыть папку в файловом менеджере (FR-58).</summary>

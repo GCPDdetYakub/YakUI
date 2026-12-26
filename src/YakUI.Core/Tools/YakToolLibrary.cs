@@ -41,7 +41,27 @@ public sealed class YakToolLibrary
     public Func<string, string, bool>? TrustedDownload { get; set; }
 
     /// <summary>Проверяет все известные yak.exe. Вызывает <c>yak version</c> и <c>yak list</c> у пригодных.</summary>
+    private readonly TaskCompletionSource _firstRefresh = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// 0.4.16 (п. 7): первый поиск yak после запуска закончен (успешно или нет) — скан «Установленных» ждёт его, чтобы не
+    /// показывать «yak list недоступен», пока yak ещё ищется.
+    /// </summary>
+    public Task FirstRefresh => _firstRefresh.Task;
+
     public async Task<IReadOnlyList<YakTool>> RefreshAsync(IEnumerable<RhinoTarget> targets, CancellationToken ct = default)
+    {
+        try
+        {
+            return await RefreshCoreAsync(targets, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _firstRefresh.TrySetResult();
+        }
+    }
+
+    private async Task<IReadOnlyList<YakTool>> RefreshCoreAsync(IEnumerable<RhinoTarget> targets, CancellationToken ct)
     {
         var candidates = new List<(string Path, YakToolOrigin Origin)>();
         candidates.AddRange(targets.Where(t => t.BuiltInYakPath is not null).Select(t => (t.BuiltInYakPath!, YakToolOrigin.BuiltIn)));
@@ -49,7 +69,7 @@ public sealed class YakToolLibrary
             .Select(d => System.IO.Path.Combine(d, "yak.exe"))
             .Where(_fs.FileExists)
             .Select(p => (p, YakToolOrigin.Downloaded)));
-        candidates.AddRange((_settings.ManualYakPaths ?? []).Select(p => (p, YakToolOrigin.Manual)));
+        candidates.AddRange((_settings.ManualYakPaths ?? []).Select(p => (YakUI.Core.Settings.PathExpander.Expand(p), YakToolOrigin.Manual))); // FR-41a
 
         var tools = new List<YakTool>();
         foreach (var (path, origin) in candidates.DistinctBy(c => System.IO.Path.GetFullPath(c.Path), StringComparer.OrdinalIgnoreCase))
@@ -154,10 +174,10 @@ public sealed class YakToolLibrary
     /// <summary>
     /// <c>yak list</c> для цели: привязка проверяется до вызова и повторно по ответу (FR-19a).
     /// </summary>
-    public async Task<YakListResult> ListInstalledAsync(YakTool tool, RhinoTarget target, CancellationToken ct = default)
+    public async Task<YakListResult> ListInstalledAsync(YakTool tool, RhinoTarget target, CancellationToken ct = default, TimeSpan? timeout = null)
     {
         EnsureBinding(tool, target);
-        var result = await _cli.ListAsync(tool.Path, ct).ConfigureAwait(false);
+        var result = await _cli.ListAsync(tool.Path, ct, timeout).ConfigureAwait(false);
         if (result.BoundRhinoMajor != target.Major)
         {
             throw new YakBindingException(L.Ti("YakToolLibrary.147", $"{tool.Path} сообщил каталог «{result.PackageDirectorySuffix ?? "?"}», ожидался packages\\{target.ProfileKey} (FR-19a)."));

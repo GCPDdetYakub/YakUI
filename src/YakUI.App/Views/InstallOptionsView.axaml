@@ -1,81 +1,195 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:YakUI.App.ViewModels"
+             xmlns:vm="using:YakUI.App.ViewModels" xmlns:c="using:YakUI.App.Controls"
              xmlns:s="using:YakUI.Core.Settings"
              xmlns:r="using:YakUI.App.Resources"
+             xmlns:cat="using:YakUI.Core.Catalog"
              x:Class="YakUI.App.Views.InstallOptionsView"
              x:DataType="vm:InstallOptionsViewModel">
 
-  <StackPanel Margin="20" Spacing="12" MaxWidth="640">
-    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+  <!-- Окно установки (FR-40, FR-45, FR-101b) в стиле макета G: карточки режимов, подписи разделов Plex Mono. -->
+  <UserControl.Styles>
+    <Style Selector="ListBox.modes">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.modes ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="ListBox.modes ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="ListBox.modes ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
+    </Style>
+    <Style Selector="ListBox.modes ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="TextBlock.field">
+      <Setter Property="Foreground" Value="{DynamicResource Text2}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
 
-    <!-- Режим (FR-40, FR-45). -->
-    <ListBox x:Name="ModeList" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
-             BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6">
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="vm:ModeOption">
-          <StackPanel Spacing="2" Margin="2,4">
-            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-            <TextBlock Classes="muted" FontSize="12" Text="{Binding Hint}" TextWrapping="Wrap" />
-          </StackPanel>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
+  <!-- Кнопки — всегда видны внизу; содержимое прокручивается, если паспорт и список версий не помещаются. -->
+  <DockPanel Width="688">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="24,8,24,24">
+      <Button Content="{x:Static r:Strings.Dlg_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" MinWidth="100" />
+      <Button x:Name="ConfirmInstall" Classes="accent" Content="{x:Static r:Strings.Card_Install}" Command="{Binding ConfirmCommand}" IsDefault="True" MinWidth="120" />
+    </StackPanel>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" MaxHeight="760">
+    <StackPanel Margin="24,24,24,8" Spacing="16" Width="640">
+      <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock x:Name="TrustWarning" Text="{x:Static r:Strings.Io_TrustWarning}" TextWrapping="Wrap" FontSize="12"
+                 Foreground="{DynamicResource Rust}" IsVisible="{Binding ShowTrustWarning}" />
 
-    <!-- Папка (FR-41; последняя для цели — по умолчанию, FR-40). -->
-    <StackPanel Spacing="6" IsVisible="{Binding NeedsRoot}">
-      <TextBlock Text="{x:Static r:Strings.Io_Folder}" FontWeight="SemiBold" />
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <ComboBox x:Name="RootCombo" ItemsSource="{Binding Roots}" SelectedItem="{Binding SelectedRoot}" MinWidth="420">
-          <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="s:CustomRoot">
-              <StackPanel Spacing="1">
-                <TextBlock Text="{Binding Name}" />
-                <TextBlock Classes="muted" FontSize="11" Text="{Binding Path}" />
+      <!-- FR-101d -->
+      <TextBlock x:Name="MarkNote" Classes="muted" FontSize="12" Text="{x:Static r:Strings.Io_MarkNote}" TextWrapping="Wrap" IsVisible="{Binding ShowMarkNote}" />
+
+      <!-- Режим (FR-40, FR-45, FR-101b, FR-101e). -->
+      <TextBlock x:Name="SingleModeHint" Classes="muted" FontSize="12" Text="{Binding SingleModeHint}" TextWrapping="Wrap" IsVisible="{Binding !ShowModes}" />
+      <StackPanel Spacing="8" IsVisible="{Binding ShowModes}">
+        <TextBlock Classes="caption" Text="{Binding Source={x:Static r:Strings.Io_Mode}, Converter={StaticResource Upper}}" />
+        <ListBox x:Name="ModeList" Classes="modes" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ModeOption">
+              <StackPanel Spacing="4" Margin="14,10">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                <c:PathHint Text="{Binding Hint}" Path="{Binding HintPath}" />
               </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+
+      <!-- FR-101e: одна группа «Версии Rhino» для всех режимов; в Packages несовместимые — неактивны с причиной (FR-101b). -->
+      <StackPanel Spacing="8" IsVisible="{Binding ShowTargets}">
+        <TextBlock Classes="caption" Text="{Binding Source={x:Static r:Strings.Io_TargetsCaption}, Converter={StaticResource Upper}}" />
+        <Border Classes="card" Padding="12,6">
+          <ItemsControl x:Name="TargetChecks" ItemsSource="{Binding TargetChecks}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TargetCheckViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2">
+                  <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}">
+                    <TextBlock Classes="mono" Text="{Binding Title}" />
+                  </CheckBox>
+                  <TextBlock Classes="field" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" MaxWidth="300" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </StackPanel>
+
+      <!-- Паспорт пакета: заполнен автоматически, у версии — откуда взята (FR-101b). -->
+      <StackPanel Spacing="8" IsVisible="{Binding ShowPassport}">
+        <TextBlock Classes="caption" Text="{Binding Source={x:Static r:Strings.Io_PassportCaption}, Converter={StaticResource Upper}}" />
+        <Border Classes="card" Padding="16">
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="16">
+            <TextBlock Classes="field" Text="{x:Static r:Strings.Io_PassportName}" />
+            <TextBox Grid.Column="1" x:Name="PassportName" Classes="mono" Text="{Binding PassportName}" />
+            <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding PassportNotes}" IsVisible="{Binding HasPassportNotes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource Rust}" TextWrapping="Wrap" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Grid.Row="2" Classes="field" Text="{x:Static r:Strings.Io_PassportVersion}" />
+            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="4">
+              <TextBox x:Name="PassportVersion" Classes="mono" Text="{Binding PassportVersion}" />
+              <!-- FR-101b: версия меньше установленной — предупреждение и «Взять дату сборки». -->
+              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsLowerThanInstalled}">
+                <TextBlock x:Name="LowerThanInstalled" Text="{Binding LowerThanInstalledText}" FontSize="12" Foreground="{DynamicResource Rust}"
+                           VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Button x:Name="UseBuildDateButton" Content="{x:Static r:Strings.Io_UseBuildDate}" Command="{Binding UseBuildDateCommand}" />
+              </StackPanel>
+              <TextBlock Classes="muted" FontSize="12" Text="{Binding VersionSourceText}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted" FontSize="12" Text="{Binding FileVersionText}" IsVisible="{Binding HasFileVersion}" TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock Grid.Row="3" Classes="field" Text="{x:Static r:Strings.Io_PassportDescription}" VerticalAlignment="Top" Margin="0,10,0,0" />
+            <TextBox Grid.Row="3" Grid.Column="1" x:Name="PassportDescription" Text="{Binding PassportDescription}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" />
+            <TextBlock Grid.Row="5" Classes="field" Text="{x:Static r:Strings.Card_Homepage}" VerticalAlignment="Top" IsVisible="{Binding HasPassportUrl}" />
+            <ItemsControl Grid.Row="5" Grid.Column="1" x:Name="PassportUrl" ItemsSource="{Binding PassportUrlParts}" IsVisible="{Binding HasPassportUrl}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="cat:UrlPart">
+                  <Panel>
+                    <Button Classes="link" MinHeight="0" IsVisible="{Binding IsLink}" ToolTip.Tip="{Binding Text}"
+                            Command="{Binding $parent[ItemsControl].((vm:InstallOptionsViewModel)DataContext).OpenPassportUrlCommand}" CommandParameter="{Binding Text}">
+                      <TextBlock Classes="mono" FontSize="12" Text="{Binding Text}" TextDecorations="Underline" TextTrimming="CharacterEllipsis" />
+                    </Button>
+                    <SelectableTextBlock Classes="mono" FontSize="12" Text="{Binding Text}" IsVisible="{Binding !IsLink}" TextWrapping="Wrap" />
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+        </Border>
+      </StackPanel>
+
+      <!-- Папка (FR-41; последняя для цели — по умолчанию, FR-40). -->
+      <StackPanel Spacing="8" IsVisible="{Binding NeedsRoot}">
+        <TextBlock Classes="caption" Text="{Binding Source={x:Static r:Strings.Io_Folder}, Converter={StaticResource Upper}}" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <ComboBox x:Name="RootCombo" ItemsSource="{Binding Roots}" SelectedItem="{Binding SelectedRoot}" HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="s:CustomRoot">
+                <StackPanel Spacing="1">
+                  <TextBlock Text="{Binding Name}" />
+                  <TextBlock Classes="muted" FontSize="11" Text="{Binding Path}" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Button Grid.Column="1" Content="{x:Static r:Strings.Io_OtherFolder}" Command="{Binding PickFolderCommand}" />
+        </Grid>
+        <TextBlock x:Name="RootHint" Classes="muted mono" FontSize="11" Text="{Binding RootHint}" IsVisible="{Binding RootHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock x:Name="RootError" Classes="error" FontSize="12" Text="{Binding RootError}" TextWrapping="Wrap"
+                   IsVisible="{Binding RootError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Io_NoRoots}" TextWrapping="Wrap"
+                   IsVisible="{Binding !Roots.Count}" />
+      </StackPanel>
+
+      <!-- FR-43 (21.6): пакет с net48 и net7.0/net8.0 — рекомендуется стандартный профиль. -->
+      <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Io_MultiRuntimeHint}" TextWrapping="Wrap" IsVisible="{Binding RecommendStandard}" />
+
+      <!-- Среда для ссылки .ghlink (своя папка, пакет с несколькими сборками). -->
+      <StackPanel Spacing="8" IsVisible="{Binding ShowRuntime}">
+        <TextBlock Classes="caption" Text="{Binding Source={x:Static r:Strings.Io_Runtime}, Converter={StaticResource Upper}}" />
+        <ComboBox x:Name="RuntimeCombo" ItemsSource="{Binding RuntimeOptions}" SelectedItem="{Binding SelectedRuntime}" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:RuntimeOption">
+              <TextBlock Text="{Binding Title}" />
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <Button Content="{x:Static r:Strings.Io_OtherFolder}" Command="{Binding PickFolderCommand}" />
       </StackPanel>
-      <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Io_NoRoots}" TextWrapping="Wrap"
-                 IsVisible="{Binding !Roots.Count}" />
+
+      <!-- 13a: зависимости одиночного файла. -->
+      <CheckBox x:Name="IncludeDeps" IsVisible="{Binding HasDependencies}" IsChecked="{Binding IncludeDependencies}">
+        <TextBlock Text="{Binding DependenciesText}" TextWrapping="Wrap" />
+      </CheckBox>
+
+      <!-- Предупреждения FR-43 (21.6), FR-47, FR-101a, FR-101b. -->
+      <Border IsVisible="{Binding HasWarnings}" Background="{DynamicResource StatusBackwardBg}" CornerRadius="8" Padding="14,10">
+        <ItemsControl x:Name="WarningList" ItemsSource="{Binding Warnings}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" Foreground="{DynamicResource Rust}" TextWrapping="Wrap" Margin="0,2" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
     </StackPanel>
-
-    <!-- FR-43 (21.6): пакет с net48 и net7.0/net8.0 — рекомендуется стандартный профиль. -->
-    <TextBlock Classes="muted" FontSize="12" Text="{x:Static r:Strings.Io_MultiRuntimeHint}" TextWrapping="Wrap" IsVisible="{Binding RecommendStandard}" />
-
-    <!-- Среда для ссылки .ghlink (своя папка, пакет с несколькими сборками). -->
-    <StackPanel Spacing="6" IsVisible="{Binding ShowRuntime}">
-      <TextBlock Text="{x:Static r:Strings.Io_Runtime}" FontWeight="SemiBold" />
-      <ComboBox x:Name="RuntimeCombo" ItemsSource="{Binding RuntimeOptions}" SelectedItem="{Binding SelectedRuntime}" MinWidth="420">
-        <ComboBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:RuntimeOption">
-            <TextBlock Text="{Binding Title}" />
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-    </StackPanel>
-
-    <!-- 13a: зависимости одиночного файла. -->
-    <CheckBox x:Name="IncludeDeps" IsVisible="{Binding HasDependencies}" IsChecked="{Binding IncludeDependencies}">
-      <TextBlock Text="{Binding DependenciesText}" TextWrapping="Wrap" />
-    </CheckBox>
-
-    <!-- Предупреждения FR-43 (21.6), FR-47. -->
-    <Border IsVisible="{Binding HasWarnings}" Background="{DynamicResource StatusBackwardBg}" CornerRadius="6" Padding="12,8">
-      <ItemsControl x:Name="WarningList" ItemsSource="{Binding Warnings}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <TextBlock Text="{Binding}" Foreground="{DynamicResource StatusBackwardFg}" TextWrapping="Wrap" Margin="0,2" />
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </Border>
-
-    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-      <Button x:Name="ConfirmInstall" Classes="accent" Content="{x:Static r:Strings.Card_Install}" Command="{Binding ConfirmCommand}" IsDefault="True" />
-      <Button Content="{x:Static r:Strings.Dlg_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
-    </StackPanel>
-  </StackPanel>
+  </ScrollViewer>
+  </DockPanel>
 </UserControl>

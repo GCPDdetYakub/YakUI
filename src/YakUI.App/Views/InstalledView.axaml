@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:YakUI.App.Controls"
              xmlns:vm="using:YakUI.App.ViewModels"
              xmlns:v="using:YakUI.App.Views"
              xmlns:r="using:YakUI.App.Resources"
@@ -8,130 +9,129 @@
 
   <UserControl.Styles>
     <Style Selector="TextBlock.head">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{DynamicResource MutedText}" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="LetterSpacing" Value="1.1" />
+      <Setter Property="Foreground" Value="{DynamicResource Text2}" />
+      <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
     <Style Selector="Border.banner">
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Padding" Value="12,8" />
       <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
   </UserControl.Styles>
 
   <DockPanel>
-    <!-- Панель: фильтр, обновить, действия (FR-58). -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="300,Auto,*,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,10">
-      <TextBox Grid.Column="0" Text="{Binding FilterText}" Watermark="{x:Static r:Strings.Inst_Filter}" />
-      <Button Grid.Column="1" x:Name="RefreshButton" Content="{x:Static r:Strings.Inst_Refresh}" Command="{Binding RefreshCommand}" Margin="8,0,0,0" />
-      <TextBlock Grid.Column="2" Classes="muted" Text="{Binding CountText}" VerticalAlignment="Center" Margin="16,0" />
-      <Button Grid.Column="3" x:Name="OpenFolderButton" Content="{x:Static r:Strings.Inst_OpenFolder}" Command="{Binding OpenFolderCommand}" Margin="0,0,8,0" />
-      <Button Grid.Column="4" x:Name="ShowInCatalogButton" Content="{x:Static r:Strings.Inst_ShowInCatalog}" Command="{Binding ShowInCatalogCommand}" Margin="0,0,8,0" />
-      <Button Grid.Column="5" x:Name="UpdateButton" Content="{x:Static r:Strings.Lc_Update}" Command="{Binding UpdateCommand}" Margin="0,0,8,0" />
-      <Button Grid.Column="6" x:Name="PinButton" Content="{x:Static r:Strings.Lc_PinToggle}" Command="{Binding TogglePinCommand}" Margin="0,0,8,0" />
-      <Button Grid.Column="7" x:Name="UninstallButton" Content="{x:Static r:Strings.Inst_Remove}" Command="{Binding UninstallCommand}" />
+    <!-- Панель: фильтр, обновить, вид (FR-58). -->
+    <!-- Счётчик (FR-110e), фильтр, обновить, вид. -->
+    <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+      <!-- В узком окне сжимается поле фильтра, переключатель вида остаётся на месте. -->
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="20*" MaxWidth="220" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,24,0" VerticalAlignment="Bottom">
+        <TextBlock x:Name="InstalledCount" Classes="counter" Text="{Binding ShownCount}" />
+        <TextBlock Classes="caption" Text="{Binding CounterCaption}" />
+      </StackPanel>
+      <!-- FR-26: сортировка — слева, та же, что в каталоге. -->
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,0,12,2" VerticalAlignment="Bottom">
+        <ComboBox x:Name="InstalledSortCombo" Classes="mono" MinWidth="180" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}" ToolTip.Tip="{x:Static r:Strings.Cat_Sort}" AutomationProperties.Name="{x:Static r:Strings.Cat_Sort}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SortOption">
+              <TextBlock Text="{Binding Title}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <ToggleButton x:Name="InstalledDescendingButton" Classes="plain" IsChecked="{Binding Descending}" Width="40" Padding="0" ToolTip.Tip="{x:Static r:Strings.Cat_Descending}">
+          <Panel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Classes="mono" Foreground="{DynamicResource Text}" Text="↓" IsVisible="{Binding Descending}" HorizontalAlignment="Center" />
+            <TextBlock Classes="mono" Foreground="{DynamicResource Text}" Text="↑" IsVisible="{Binding !Descending}" HorizontalAlignment="Center" />
+          </Panel>
+        </ToggleButton>
+      </StackPanel>
+      <TextBox Grid.Column="2" Text="{Binding FilterText}" Watermark="{x:Static r:Strings.Inst_Filter}" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="8,0,0,2" VerticalAlignment="Bottom">
+        <!-- FR-110h (11): «Обновить» — кнопка-значок (Lucide refresh-cw). -->
+        <Button x:Name="RefreshButton" Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="{x:Static r:Strings.Inst_RefreshTip}">
+          <Path Data="{x:Static c:LucideIcons.Refresh}" />
+        </Button>
+        <!-- FR-106: «Поделиться» — выделенные (нет выделения — все) списком или архивом. -->
+        <Button x:Name="ShareButton" Content="{x:Static r:Strings.Share_Button}" IsEnabled="{Binding ShareReason, Converter={x:Static ObjectConverters.IsNull}}"
+                ToolTip.Tip="{Binding ShareReason}" ToolTip.ShowOnDisabled="True">
+          <Button.Flyout>
+            <MenuFlyout>
+              <MenuItem x:Name="ShareListItem" Header="{x:Static r:Strings.Share_List}" Command="{Binding ShareListCommand}" />
+              <MenuItem x:Name="ShareArchiveItem" Header="{x:Static r:Strings.Share_Archive}" Command="{Binding ShareArchiveCommand}" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </StackPanel>
+      <!-- Число пакетов — в крупном счётчике; здесь только число обновлений, если они есть. -->
+      <TextBlock Grid.Column="4" Classes="muted" Text="{Binding UpdatesText}" VerticalAlignment="Bottom" Margin="16,0,16,12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding UpdatesText}" />
+      <Border Grid.Column="5" Background="{DynamicResource Surface2}" CornerRadius="8" Padding="2" Margin="12,0,0,0" VerticalAlignment="Bottom">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <RadioButton GroupName="viewIns" Theme="{StaticResource {x:Type ToggleButton}}" Classes="seg" Width="36" Height="36" MinHeight="36" Padding="0" IsChecked="{Binding IsTiles, Mode=TwoWay}" Command="{Binding ShowTilesCommand}"
+                        ToolTip.Tip="{x:Static r:Strings.Cat_ViewTiles}">
+            <Path Data="M4,4 H11 V11 H4 Z M13,4 H20 V11 H13 Z M4,13 H11 V20 H4 Z M13,13 H20 V20 H13 Z" Stroke="{DynamicResource Text}" StrokeThickness="1.6" Width="16" Height="16" Stretch="Uniform" />
+          </RadioButton>
+          <RadioButton GroupName="viewIns" Theme="{StaticResource {x:Type ToggleButton}}" Classes="seg" Width="36" Height="36" MinHeight="36" Padding="0" IsChecked="{Binding IsList, Mode=TwoWay}" Command="{Binding ShowListCommand}"
+                        ToolTip.Tip="{x:Static r:Strings.Cat_ViewList}">
+            <Path Data="M4,6 H20 M4,12 H20 M4,18 H20" Stroke="{DynamicResource Text}" StrokeThickness="1.6" Width="16" Height="16" Stretch="Uniform" />
+          </RadioButton>
+        </StackPanel>
+      </Border>
     </Grid>
 
-    <!-- Массовые действия (FR-59). -->
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,10">
-      <Button x:Name="UpdateAllButton" Classes="accent" Content="{x:Static r:Strings.Lc_UpdateAll}" Command="{Binding UpdateAllCommand}" />
-      <Button x:Name="ImportButton" Content="{x:Static r:Strings.Imp_AddFile}" Command="{Binding ImportFileCommand}" ToolTip.Tip="{x:Static r:Strings.Imp_DropHint}" />
-      <Button x:Name="ImportFolderButton" Content="{x:Static r:Strings.Imp_AddFolder}" Command="{Binding ImportFolderCommand}" ToolTip.Tip="{x:Static r:Strings.Imp_DropHint}" />
-      <Button x:Name="UpdateCheckedButton" Content="{x:Static r:Strings.Lc_UpdateChecked}" Command="{Binding UpdateCheckedCommand}" />
-      <Button x:Name="UninstallCheckedButton" Content="{x:Static r:Strings.Lc_UninstallChecked}" Command="{Binding UninstallCheckedCommand}" />
-      <ProgressBar IsIndeterminate="True" Width="60" MinWidth="60" IsVisible="{Binding IsUninstalling}" VerticalAlignment="Center" />
-    </StackPanel>
+    <!-- Общий ход операции (удаление, импорт, обновление). -->
+    <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" MinHeight="3" Margin="0,0,0,8" IsVisible="{Binding IsUninstalling}" />
 
     <!-- ОВ-19: Rhino сам обновляет пакеты при запуске. -->
     <Border DockPanel.Dock="Top" Classes="banner" Background="{DynamicResource StatusBackwardBg}"
             IsVisible="{Binding AutoUpdateText, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <TextBlock x:Name="AutoUpdateBanner" Text="{Binding AutoUpdateText}" Foreground="{DynamicResource StatusBackwardFg}" TextWrapping="Wrap" />
+      <TextBlock x:Name="AutoUpdateBanner" Text="{Binding AutoUpdateText}" Foreground="{DynamicResource Rust}" TextWrapping="Wrap" />
     </Border>
 
     <!-- Итог удаления (FR-48). -->
     <Border DockPanel.Dock="Top" Classes="banner" Background="{DynamicResource StatusNeutralBg}"
             IsVisible="{Binding ActionMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <TextBlock x:Name="ActionMessageText" Text="{Binding ActionMessage}" Foreground="{DynamicResource StatusNeutralFg}" TextWrapping="Wrap" />
+      <DockPanel>
+        <!-- п. 12в: полный вывод yak — в журнале. -->
+        <Button DockPanel.Dock="Right" Classes="link" VerticalAlignment="Top" Margin="12,0,0,0" Content="{x:Static r:Strings.Inst_Details}"
+                Command="{Binding ShowDetailsCommand}" IsVisible="{Binding ActionHasDetails}" />
+        <TextBlock x:Name="ActionMessageText" Text="{Binding ActionMessage}" Foreground="{DynamicResource StatusNeutralFg}" TextWrapping="Wrap" />
+      </DockPanel>
     </Border>
 
     <!-- FR-05: Rhino запущен — изменения после перезапуска. -->
     <Border DockPanel.Dock="Top" Classes="banner" Background="{DynamicResource StatusBackwardBg}"
             IsVisible="{Binding RunningText, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <TextBlock x:Name="RunningBanner" Text="{Binding RunningText}" Foreground="{DynamicResource StatusBackwardFg}" TextWrapping="Wrap" />
+      <TextBlock x:Name="RunningBanner" Text="{Binding RunningText}" Foreground="{DynamicResource Rust}" TextWrapping="Wrap" />
     </Border>
     <Border DockPanel.Dock="Top" Classes="banner" Background="{DynamicResource StatusNeutralBg}"
             IsVisible="{Binding YakListProblem, Converter={x:Static ObjectConverters.IsNotNull}}">
       <TextBlock Text="{Binding YakListProblem}" Foreground="{DynamicResource StatusNeutralFg}" TextWrapping="Wrap" />
     </Border>
 
-    <!-- Заголовок колонок (FR-56). -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="44,2*,1.2*,1.4*,1*,1.2*,1.4*" Margin="12,0,12,4">
-      <TextBlock Grid.Column="1" Classes="head" Text="{x:Static r:Strings.Inst_ColName}" />
-      <TextBlock Grid.Column="2" Classes="head" Text="{x:Static r:Strings.Inst_ColVersion}" />
-      <TextBlock Grid.Column="3" Classes="head" Text="{x:Static r:Strings.Inst_ColSource}" />
-      <TextBlock Grid.Column="4" Classes="head" Text="{x:Static r:Strings.Inst_ColKind}" />
-      <TextBlock Grid.Column="5" Classes="head" Text="{x:Static r:Strings.Inst_ColStatus}" />
-      <TextBlock Grid.Column="6" Classes="head" Text="{x:Static r:Strings.Inst_ColUpdate}" />
-    </Grid>
-
+    <!-- FR-55b: две панели рядом — «Package Manager» (2 : 1 по умолчанию) и «Сторонние»; граница перетаскивается и запоминается;
+         в узком окне панели идут друг под другом. -->
     <Panel>
-      <ListBox x:Name="InstalledList" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
-               BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:InstalledRowViewModel">
-            <Grid ColumnDefinitions="76,2*,1.2*,1.4*,1*,1.2*,1.4*" ToolTip.Tip="{Binding Tooltip}">
-              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
-                <!-- Галочка выборочных действий (FR-59). -->
-                <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEditable}" MinWidth="0" Padding="0" />
-                <v:PackageIconView Width="32" Height="32" DataContext="{Binding Icon}" />
-              </StackPanel>
-              <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,8,0">
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="muted" FontSize="11" Text="{Binding TargetTitle}" TextTrimming="CharacterEllipsis"
-                           IsVisible="{Binding TargetTitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <TextBlock Classes="muted" FontSize="11" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
-              </StackPanel>
-              <StackPanel Grid.Column="2" Spacing="1">
-                <TextBlock Text="{Binding Version}" />
-                <!-- FR-58: закреплённая версия; изменена вне YakUI — предупреждение (ОВ-19). -->
-                <TextBlock FontSize="11" Text="{Binding PinnedText}" TextWrapping="Wrap" FontWeight="SemiBold"
-                           Foreground="{DynamicResource StatusBackwardFg}"
-                           IsVisible="{Binding PinnedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <TextBlock Classes="muted" FontSize="11" Text="{Binding InactiveText}" TextWrapping="Wrap"
-                           IsVisible="{Binding InactiveText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              </StackPanel>
-              <StackPanel Grid.Column="3" Spacing="1">
-                <TextBlock Text="{Binding SourceText}" />
-                <TextBlock Classes="muted" FontSize="11" Text="{Binding ModeText}" />
-              </StackPanel>
-              <TextBlock Grid.Column="4" Text="{Binding KindText}" />
-              <StackPanel Grid.Column="5" Spacing="3">
-                <Border Classes="badge" Classes.backward="{Binding IsPendingRestart}" HorizontalAlignment="Left">
-                  <TextBlock Text="{Binding StatusText}" />
-                </Border>
-                <Border Classes="badge incompatible" HorizontalAlignment="Left" IsVisible="{Binding HasDiscrepancy}">
-                  <TextBlock Text="{Binding DiscrepancyText}" />
-                </Border>
-                <!-- FR-47: двойная установка. -->
-                <Border Classes="badge backward" HorizontalAlignment="Left" IsVisible="{Binding HasDuplicate}">
-                  <TextBlock Text="{Binding DuplicateText}" TextWrapping="Wrap" />
-                </Border>
-              </StackPanel>
-              <StackPanel Grid.Column="6" Spacing="1">
-                <TextBlock Classes="update" Text="{Binding UpdateText}" IsVisible="{Binding UpdateText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <TextBlock Classes="muted" FontSize="11" Text="{Binding NotInCatalogText}"
-                           IsVisible="{Binding NotInCatalogText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              </StackPanel>
-            </Grid>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-        <ProgressBar IsIndeterminate="True" Width="160" IsVisible="{Binding IsLoading}" />
-        <TextBlock Classes="muted" Text="{x:Static r:Strings.Inst_Loading}" IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" />
+      <Grid x:Name="Panels" ColumnDefinitions="2*,Auto,*" RowDefinitions="*">
+        <v:InstalledPanelView x:Name="PackagesPanel" Grid.Column="0" DataContext="{Binding Packages}" />
+        <!-- FR-55b: граница панелей — как «список / карточка» в каталоге: без полосы и подсказки, только курсор ↔. -->
+        <GridSplitter x:Name="PanelSplitter" Grid.Column="1" Width="16" MinWidth="16" ResizeDirection="Columns" Background="Transparent" />
+        <v:InstalledPanelView x:Name="ThirdPartyPanel" Grid.Column="2" DataContext="{Binding ThirdParty}" />
+      </Grid>
+      <!-- 0.4.13: ход сканирования — в нижней строке слева (дизайн-код, раздел 4), содержимое не перекрывается. -->
+      <Border Background="{DynamicResource Bg}" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
         <TextBlock x:Name="InstalledMessage" Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center"
-                   IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      </StackPanel>
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
     </Panel>
   </DockPanel>
 </UserControl>
